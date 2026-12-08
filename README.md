@@ -1,0 +1,119 @@
+# hub
+
+Run your Flutter app on a real phone over Wi-Fi. Type one command, scan the QR code with your phone camera, and install the app. No USB cable, no `adb pair`, no developer options.
+
+```
+$ flutter run hub
+
+  hub · my_app (debug APK)
+
+  ███████████████████████████
+  ██ ▄▄▄▄▄ █▀▄█▀ ▄█ ▄▄▄▄▄ ██
+  ██ █   █ █▄▀▀▄▀██ █   █ ██
+  ██ █▄▄▄█ █ ▄ █▀ █ █▄▄▄█ ██
+  ...
+
+  Scan with your phone camera. Phone and computer must be on the same Wi-Fi.
+  http://192.168.1.10:8787/?t=Xk2...
+
+  r  rebuild   q  quit
+
+✓ Build #1 ready in 41s (18.2 MB). Tap "Install app" on your phone.
+```
+
+## Install
+
+```bash
+dart install hub_flutter
+```
+
+On Dart versions before 3.10, use `dart pub global activate hub_flutter`.
+
+Make sure Dart's global bin folder is on your `PATH` (the installer prints the exact folder if it is not). Then check your setup:
+
+```bash
+hub doctor
+```
+
+To try the latest code from GitHub before a release:
+
+```bash
+dart pub global activate --source git https://github.com/qalvinahmad/hub
+```
+
+## Enable `flutter run hub`
+
+```bash
+hub setup-shell
+```
+
+This adds a small `flutter` function to your shell startup file (`.zshrc`, `.bashrc`, fish `config.fish` or the PowerShell `$PROFILE`). It turns `flutter run hub` into `hub run`. Every other `flutter` command passes through unchanged.
+
+```bash
+hub setup-shell --print    # show the snippet without changing anything
+hub setup-shell --remove   # undo
+```
+
+Flutter has no plugin system for its own commands, so this shortcut lives in your shell. `hub run` always works without it.
+
+## Usage
+
+Run inside a Flutter project:
+
+```bash
+flutter run hub            # or: hub run
+```
+
+1. hub builds a debug APK and starts a small server on your computer.
+2. A QR code appears in the terminal. Scan it with the phone camera.
+3. The page that opens has an **Install app** button. Android asks once to allow installs from your browser.
+4. Edit your code. hub rebuilds when files in `lib/`, `assets/` or `pubspec.yaml` change, and the page on your phone shows the new build.
+
+### Web preview
+
+```bash
+flutter run hub --web
+```
+
+Runs the app with `flutter run -d web-server` and shows a QR code that opens it in the phone browser. Nothing to install, and it works on iPhone too. Plugins that only exist on Android or iOS are not available in this mode.
+
+### Options
+
+| Option | Description |
+| --- | --- |
+| `--web` | Open the app in the phone browser instead of installing an APK. |
+| `--release` | Build a release APK. |
+| `--no-watch` | Do not rebuild on file changes. Press `r` to rebuild. |
+| `-p, --port` | Port to serve on. Default `8787`; the next free port is used if taken. |
+| `--host` | Address for the phone to use, if the detected one is wrong. |
+
+## Commands
+
+| Command | Description |
+| --- | --- |
+| `hub run` | Build, serve and show the QR code. |
+| `hub doctor` | Check Flutter, the project and the network. |
+| `hub setup-shell` | Enable the `flutter run hub` shortcut. |
+| `hub --version` | Print the version. |
+
+## Troubleshooting
+
+**The phone cannot open the page.** Check that both devices are on the same Wi-Fi network. Some public and office networks block traffic between devices ("client isolation"); a phone hotspot works as a fallback. Allow incoming connections on the port (default 8787) in your computer's firewall.
+
+**Wrong address in the QR code.** With VPNs or several network adapters, pass the right one: `hub run --host 192.168.1.10`.
+
+**"App not installed" on Android.** A debug build cannot replace an installed build signed with a different key. Uninstall the old app first.
+
+## How it works
+
+`hub run` runs `flutter build apk`, then serves the APK from a local HTTP server. The QR code holds the server address and a random session token; requests without the token are refused. The page on the phone listens over a WebSocket and shows each new build as soon as it is ready.
+
+## Roadmap
+
+- Hub companion app for Android: scan once, get updates without reinstalling.
+- Hot reload on the phone through the companion app.
+- iOS support.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

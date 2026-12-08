@@ -1,0 +1,30 @@
+name: hub_flutter
+description: Run your Flutter app on a real phone over Wi-Fi. Type `hub run` (or `flutter run hub`), scan the QR code, done. No USB cable or adb pairing.
+version: 0.1.0
+repository: https://github.com/qalvinahmad/hub
+issue_tracker: https://github.com/qalvinahmad/hub/issues
+topics:
+  - flutter
+  - cli
+  - qr-code
+  - developer-tools
+  - android
+
+environment:
+  sdk: ^3.5.0
+
+executables:
+  hub: hub
+
+dependencies:
+  args: ^2.6.0
+  path: ^1.9.0
+  qr: ^3.0.2
+  shelf: ^1.4.2
+  shelf_web_socket: ^3.0.0
+  watcher: ^1.1.0
+  web_socket_channel: ^3.0.1
+
+dev_dependencies:
+  lints: ^5.0.0
+  test: ^1.25.0
