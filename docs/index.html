@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hub · Run your Flutter app on your phone with one scan</title>
+<meta name="description" content="hub is a command line tool for Flutter. Run flutter run hub, scan the QR code with your phone camera, and install your app over Wi-Fi. No USB cable, no adb pairing.">
+<meta property="og:title" content="hub for Flutter">
+<meta property="og:description" content="Run flutter run hub, scan the QR code, and your app is on your phone. No cable, no adb pairing.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://qalvinahmad.github.io/hub/">
+<meta name="theme-color" content="#F3F5F8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Crect width='8' height='8' rx='1.2' fill='%232142E8'/%3E%3Cpath d='M1 1h3v3H1zM5 1h2v2H5zM1 5h2v2H1zM4 4h3v3H4z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #F3F5F8;
+    --paper-raised: #FFFFFF;
+    --ink: #161A23;
+    --slate: #5C6475;
+    --rule: #D9DEE7;
+    --ultramarine: #2142E8;
+    --ultramarine-deep: #1631B8;
+    --amber: #F5B935;
+    --terminal: #1C2130;
+    --terminal-line: #2A3042;
+    --terminal-text: #C9D1E3;
+    --terminal-dim: #6F7891;
+    --display: "Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
+    --body: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+    --measure: 62ch;
+    --gutter: clamp(20px, 5vw, 64px);
+    --section: clamp(88px, 11vw, 148px);
+    --ease-out: cubic-bezier(.16, 1, .3, 1);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 88px; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 400 17px/1.65 var(--body);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  a { color: var(--ultramarine); text-underline-offset: 3px; transition: color .2s ease; }
+  a:hover { color: var(--ultramarine-deep); }
+  :focus-visible { outline: 3px solid var(--ultramarine); outline-offset: 3px; border-radius: 6px; }
+  code, kbd, pre { font-family: var(--mono); }
+  p code, dd code, td code, li code, summary code { font-size: .88em; }
+  kbd { font-size: .85em; padding: 1px 6px; border: 1px solid var(--rule); border-bottom-width: 2px; border-radius: 5px; background: var(--paper-raised); }
+  .wrap { width: min(1180px, 100% - 2 * var(--gutter)); margin-inline: auto; }
+  .skip { position: absolute; left: -999px; }
+  .skip:focus { left: 16px; top: 16px; background: #fff; padding: 8px 12px; z-index: 20; }
+
+  /* Scroll progress */
+  .progress {
+    position: fixed; inset: 0 0 auto 0; height: 3px; z-index: 30;
+    background: var(--ultramarine); transform-origin: 0 50%; transform: scaleX(0);
+  }
+
+  /* Header */
+  .site-header {
+    position: sticky; top: 0; z-index: 25; padding: 18px 0;
+    transition: background-color .3s ease, box-shadow .3s ease, padding .3s ease;
+  }
+  .site-header.scrolled {
+    background: rgba(243, 245, 248, .82);
+    backdrop-filter: saturate(1.4) blur(14px); -webkit-backdrop-filter: saturate(1.4) blur(14px);
+    box-shadow: 0 1px 0 var(--rule); padding: 12px 0;
+  }
+  .site-header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+  .wordmark { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none;
+              font: 800 26px/1 var(--display); font-variation-settings: "wdth" 80; letter-spacing: -0.02em; }
+  .wordmark:hover { color: var(--ink); }
+  .wordmark svg { width: 22px; height: 22px; transition: transform .5s var(--ease-out); }
+  .wordmark:hover svg { transform: rotate(90deg); }
+  .nav { display: flex; align-items: center; gap: 30px; font-size: 15px; }
+  .nav a { color: var(--ink); text-decoration: none; position: relative; }
+  .nav a.text::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: -4px; height: 1.5px; background: currentColor;
+    transform: scaleX(0); transform-origin: right; transition: transform .35s var(--ease-out);
+  }
+  .nav a.text:hover::after, .nav a.text.active::after { transform: scaleX(1); transform-origin: left; }
+  .star-link { display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px;
+               border: 1.5px solid var(--ink); border-radius: 999px; font-weight: 600;
+               transition: background-color .25s ease, color .25s ease; }
+  .star-link:hover { background: var(--ink); color: var(--paper) !important; }
+  .star-count:empty { display: none; }
+  .star-count { padding-left: 8px; border-left: 1px solid currentColor; }
+  @media (max-width: 780px) { .nav .text { display: none; } }
+
+  /* Hero */
+  .hero { padding: clamp(40px, 6vw, 80px) 0 var(--section); }
+  .hero .wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.02fr); gap: clamp(40px, 5vw, 80px); align-items: center; }
+  @media (max-width: 960px) { .hero .wrap { grid-template-columns: minmax(0, 1fr); } }
+  .hero h1 {
+    margin: 0 0 28px;
+    font: 800 clamp(44px, 5.7vw, 82px)/.95 var(--display);
+    font-variation-settings: "wdth" 90, "opsz" 96;
+    letter-spacing: -0.022em;
+  }
+  .hero h1 .line { display: block; }
+  .word { display: inline-block; white-space: pre; }
+  .js .hero h1 .word { opacity: 0; filter: blur(14px); transform: translateY(.18em); }
+  .js .hero h1.play .word {
+    animation: word-in 1s var(--ease-out) forwards;
+    animation-delay: calc(var(--i) * 70ms + 120ms);
+  }
+  @keyframes word-in { to { opacity: 1; filter: blur(0); transform: none; } }
+  .hero .lede { max-width: 42ch; font-size: clamp(18px, 1.55vw, 20px); color: var(--slate); margin: 0 0 36px; }
+  .install {
+    min-width: 0; display: flex; align-items: stretch; max-width: 470px; background: var(--paper-raised);
+    border: 1.5px solid var(--ink); border-radius: 14px; overflow: hidden;
+  }
+  .install code { flex: 1; min-width: 0; padding: 16px 18px; font-size: 15.5px; white-space: nowrap; overflow-x: auto; }
+  .install code .prompt { color: var(--slate); user-select: none; }
+  .copy {
+    border: 0; border-left: 1.5px solid var(--ink); background: var(--ink); color: var(--paper);
+    font: 600 15px var(--body); padding: 0 22px; cursor: pointer; min-width: 98px;
+    transition: background-color .2s ease;
+  }
+  .copy:hover { background: var(--ultramarine); }
+  .hero .after { margin: 18px 0 0; font-size: 15px; color: var(--slate); max-width: 52ch; }
+
+  /* Interactive terminal */
+  .terminal {
+    position: relative; background: var(--terminal); color: var(--terminal-text); border-radius: 18px;
+    box-shadow: 0 1px 0 rgba(255,255,255,.06) inset, 0 40px 80px -40px rgba(22, 26, 35, .6), 0 0 0 1px rgba(22,26,35,.08);
+    font: 400 13.5px/1.62 var(--mono); overflow: hidden; cursor: text;
+    transition: box-shadow .3s ease, transform .6s var(--ease-out);
+  }
+  .terminal.focused { box-shadow: 0 0 0 2px var(--ultramarine), 0 40px 80px -40px rgba(22, 26, 35, .6); }
+  .terminal .bar { display: flex; align-items: center; gap: 8px; padding: 13px 16px; border-bottom: 1px solid var(--terminal-line); }
+  .terminal .bar i { width: 11px; height: 11px; border-radius: 50%; background: #3A4154; }
+  .terminal .bar .title { margin-left: 10px; color: var(--terminal-dim); font-size: 12.5px; }
+  .terminal .bar .status { margin-left: auto; display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--terminal-dim); }
+  .terminal .bar .status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #3A4154; transition: background-color .3s; }
+  .terminal.running .bar .status::before { background: #7BD88F; box-shadow: 0 0 0 0 rgba(123, 216, 143, .6); animation: pulse 1.6s infinite; }
+  @keyframes pulse { 70% { box-shadow: 0 0 0 7px rgba(123, 216, 143, 0); } 100% { box-shadow: 0 0 0 0 rgba(123, 216, 143, 0); } }
+  .screen { height: clamp(400px, 40vw, 480px); overflow-y: auto; padding: 18px 22px 22px; scrollbar-width: thin; scrollbar-color: #3A4154 transparent; }
+  .screen .line { white-space: pre-wrap; word-break: break-word; min-height: 1.62em; animation: line-in .18s ease-out; }
+  @keyframes line-in { from { opacity: 0; transform: translateY(3px); } }
+  .t-dim { color: var(--terminal-dim); }
+  .t-ok { color: #7BD88F; }
+  .t-err { color: #FF8B8B; }
+  .t-link { color: #93A8FF; }
+  .t-strong { color: #fff; font-weight: 600; }
+  .t-amber { color: var(--amber); }
+  .t-path { color: #93A8FF; }
+  .prompt-line { white-space: pre-wrap; }
+  .prompt-line .ghost { color: #4E566C; }
+  .cursor {
+    display: inline-block; width: 2px; height: 1.2em; margin: 0 1px -0.22em 0; background: #E8ECF6;
+    animation: blink 1.05s steps(1) infinite;
+  }
+  .terminal:not(.focused) .cursor { background: #8A93AA; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .typing .cursor { animation: none; }
+  .qr-block { position: relative; display: inline-block; margin: 10px 0 8px; }
+  .qr-block svg { display: block; width: clamp(150px, 15vw, 188px); height: auto; shape-rendering: crispEdges; border-radius: 4px; }
+  .scanline {
+    position: absolute; left: -6px; right: -6px; height: 3px; top: 0; background: var(--amber);
+    box-shadow: 0 0 18px 2px rgba(245, 185, 53, .7); border-radius: 2px; opacity: 0;
+    animation: scan 1.6s ease-in-out .2s 1 forwards;
+  }
+  @keyframes scan { 0% { top: 0; opacity: 0; } 12% { opacity: 1; } 88% { opacity: 1; } 100% { top: 100%; opacity: 0; } }
+  .bar-progress { color: var(--ultramarine); }
+  .term-input { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; left: 0; bottom: 0; font-size: 16px; }
+  .term-help {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 16px;
+    font-size: 14px; color: var(--slate);
+  }
+  .run-chip {
+    display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px;
+    border: 1.5px solid var(--ink); background: var(--paper-raised); color: var(--ink);
+    font: 600 13.5px var(--mono); cursor: pointer; transition: background-color .2s, color .2s;
+  }
+  .run-chip:hover { background: var(--ink); color: var(--paper); }
+  .run-chip svg { width: 12px; height: 12px; }
+
+  /* Sections */
+  section { padding: var(--section) 0; }
+  .section-head { max-width: 760px; margin-bottom: clamp(44px, 5.5vw, 72px); }
+  h2 {
+    margin: 0 0 18px; font: 750 clamp(36px, 4.6vw, 60px)/1 var(--display);
+    font-variation-settings: "wdth" 92, "opsz" 72; letter-spacing: -0.018em;
+  }
+  h3 { margin: 0 0 10px; font: 700 22px/1.2 var(--display); font-variation-settings: "wdth" 90; letter-spacing: -0.01em; }
+  .section-head p { margin: 0; color: var(--slate); font-size: 19px; max-width: var(--measure); }
+  .rule { border-top: 1.5px solid var(--ink); }
+
+  /* Reveal on scroll */
+  .js [data-reveal] { opacity: 0; transform: translateY(22px); filter: blur(8px);
+                      transition: opacity .9s var(--ease-out), transform .9s var(--ease-out), filter .9s var(--ease-out);
+                      transition-delay: calc(var(--d, 0) * 90ms); }
+  .js [data-reveal].in { opacity: 1; transform: none; filter: blur(0); }
+
+  /* Steps: a real sequence */
+  .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); list-style: none; padding: 0; margin: 0; counter-reset: step; }
+  .steps li { padding: 32px 32px 8px 0; border-top: 1.5px solid var(--ink); counter-increment: step; }
+  .steps li + li { padding-left: 32px; border-left: 1px solid var(--rule); }
+  .steps li::before {
+    content: counter(step); display: block; margin-bottom: 22px;
+    font: 800 68px/.8 var(--display); color: var(--ultramarine); font-variation-settings: "wdth" 75;
+  }
+  .steps p { margin: 0 0 18px; color: var(--slate); }
+  .steps pre { margin: 0; padding: 14px 16px; background: var(--paper-raised); border: 1px solid var(--rule); border-radius: 12px; font-size: 14px; line-height: 1.7; overflow-x: auto; }
+  @media (max-width: 860px) {
+    .steps { grid-template-columns: minmax(0, 1fr); }
+    .steps li { padding-right: 0; padding-bottom: 32px; }
+    .steps li + li { padding-left: 0; border-left: 0; }
+  }
+
+  /* Features: definition rows */
+  .features { margin: 0; }
+  .feature { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 10px 56px; padding: 32px 0; border-top: 1px solid var(--rule); }
+  .feature:first-child { border-top: 1.5px solid var(--ink); }
+  .feature dt { font: 700 24px/1.25 var(--display); font-variation-settings: "wdth" 88; letter-spacing: -0.01em; }
+  .feature dd { margin: 0; color: var(--slate); max-width: var(--measure); }
+  @media (max-width: 760px) { .feature { grid-template-columns: minmax(0, 1fr); padding: 26px 0; } }
+
+  /* Modes */
+  .modes-band { background: var(--ink); color: var(--paper); }
+  .modes-band .section-head p { color: #A9B1C4; }
+  .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; background: #2C3242; border-radius: 20px; overflow: hidden; }
+  .mode { background: var(--ink); padding: clamp(28px, 3.6vw, 48px); transition: background-color .3s ease; }
+  .mode:hover { background: #1B2030; }
+  .mode .cmdline { display: inline-block; font: 600 14.5px var(--mono); color: var(--amber); margin-bottom: 18px; }
+  .mode ul { margin: 24px 0 0; padding: 0; list-style: none; }
+  .mode li { padding: 12px 0; border-top: 1px solid #2C3242; color: #C3CADB; }
+  .mode li strong { color: var(--paper); font-weight: 600; }
+  .mode p { color: #A9B1C4; margin: 0; }
+  @media (max-width: 760px) { .modes { grid-template-columns: minmax(0, 1fr); } }
+
+  /* Commands */
+  .cmd-group + .cmd-group { margin-top: 56px; }
+  .cmd-group h3 { margin-bottom: 18px; }
+  .commands { width: 100%; border-collapse: collapse; font-size: 16px; }
+  .commands td { padding: 18px 24px 18px 0; border-top: 1px solid var(--rule); vertical-align: top; }
+  .commands tr:first-child td { border-top: 1.5px solid var(--ink); }
+  .commands td:first-child { white-space: nowrap; width: 38%; }
+  .commands td:last-child { color: var(--slate); padding-right: 0; }
+  .commands code { font-size: 15px; color: var(--ink); }
+  .commands .or { display: block; margin-top: 4px; font: 400 13px var(--body); color: var(--slate); white-space: normal; }
+  .table-scroll { overflow-x: auto; }
+  @media (max-width: 640px) {
+    .commands, .commands tbody, .commands tr, .commands td { display: block; width: auto; }
+    .commands td:first-child { width: auto; padding-bottom: 4px; }
+    .commands td:last-child { border-top: 0; padding-top: 0; }
+  }
+
+  /* Contribute */
+  .contribute-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(48px, 6vw, 96px); }
+  @media (max-width: 900px) { .contribute-grid { grid-template-columns: minmax(0, 1fr); } }
+  .actions { display: grid; gap: 14px; }
+  .action {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px;
+    padding: 22px 24px; border: 1.5px solid var(--ink); border-radius: 16px; background: var(--paper-raised);
+    color: var(--ink); text-decoration: none;
+    transition: background-color .25s ease, color .25s ease, transform .35s var(--ease-out);
+  }
+  .action:hover { background: var(--ink); color: var(--paper); transform: translateX(4px); }
+  .action:hover span { color: #A9B1C4; }
+  .action strong { display: block; font: 700 21px/1.2 var(--display); font-variation-settings: "wdth" 90; margin-bottom: 4px; }
+  .action span { color: var(--slate); font-size: 15px; transition: color .25s ease; }
+  .action svg { width: 22px; height: 22px; transition: transform .35s var(--ease-out); }
+  .action:hover svg { transform: translateX(3px); }
+  .action.primary { background: var(--ultramarine); border-color: var(--ultramarine); color: #fff; }
+  .action.primary span { color: #D4DCFF; }
+  .action.primary:hover { background: var(--ultramarine-deep); border-color: var(--ultramarine-deep); }
+  .source-intro { color: var(--slate); margin: 0 0 22px; }
+  .dev-steps { margin: 0; padding: 0; list-style: none; counter-reset: dev; }
+  .dev-steps li { counter-increment: dev; display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 12px; padding: 18px 0; border-top: 1px solid var(--rule); }
+  .dev-steps li:first-child { border-top: 1.5px solid var(--ink); }
+  .dev-steps li::before { content: counter(dev); font: 700 19px/1.45 var(--display); color: var(--ultramarine); }
+  .dev-steps p { margin: 0 0 10px; }
+  .dev-steps li > div > p:last-child { margin-bottom: 0; }
+  .dev-steps pre { margin: 0; padding: 12px 14px; background: var(--paper-raised); border: 1px solid var(--rule); border-radius: 10px; font-size: 13.5px; line-height: 1.7; overflow-x: auto; }
+
+  /* FAQ */
+  .faq { max-width: 880px; }
+  .faq details { border-top: 1px solid var(--rule); }
+  .faq details:first-child { border-top: 1.5px solid var(--ink); }
+  .faq details:last-child { border-bottom: 1px solid var(--rule); }
+  .faq summary {
+    cursor: pointer; list-style: none; padding: 24px 48px 24px 0; position: relative;
+    font: 650 20px/1.35 var(--display); font-variation-settings: "wdth" 92; transition: color .2s ease;
+  }
+  .faq summary:hover { color: var(--ultramarine); }
+  .faq summary::-webkit-details-marker { display: none; }
+  .faq summary::after {
+    content: ""; position: absolute; right: 8px; top: 50%; width: 11px; height: 11px; margin-top: -8px;
+    border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); transition: transform .3s var(--ease-out), margin .3s var(--ease-out);
+  }
+  .faq details[open] summary::after { transform: rotate(225deg); margin-top: -2px; }
+  .faq .answer { overflow: hidden; }
+  .faq .answer p { margin: 0 0 26px; color: var(--slate); max-width: var(--measure); }
+
+  /* Footer */
+  footer { padding: 56px 0 72px; border-top: 1.5px solid var(--ink); }
+  footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 24px; font-size: 15px; color: var(--slate); }
+  footer p { margin: 0; }
+  footer nav { display: flex; flex-wrap: wrap; gap: 26px; }
+  footer a { color: var(--ink); }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+    .js .hero h1 .word, .js [data-reveal] { opacity: 1; filter: none; transform: none; }
+    .cursor { animation: none; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="progress" id="progress" aria-hidden="true"></div>
+
+<header class="site-header" id="header">
+  <div class="wrap">
+    <a class="wordmark" href="./" aria-label="hub home">
+      <svg viewBox="0 0 8 8" aria-hidden="true"><rect width="8" height="8" rx="1.2" fill="#2142E8"/><path d="M1 1h3v3H1zM5 1h2v2H5zM1 5h2v2H1zM4 4h3v3H4z" fill="#fff"/></svg>
+      hub
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a class="text" href="#how">How it works</a>
+      <a class="text" href="#commands">Commands</a>
+      <a class="text" href="#contribute">Contribute</a>
+      <a class="star-link" href="https://github.com/qalvinahmad/hub">
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M8 .2a.75.75 0 0 1 .67.42l1.88 3.8 4.2.61a.75.75 0 0 1 .41 1.28l-3.04 2.96.72 4.18a.75.75 0 0 1-1.09.79L8 12.27l-3.75 1.97a.75.75 0 0 1-1.09-.79l.72-4.18L.84 6.31a.75.75 0 0 1 .41-1.28l4.2-.61L7.33.62A.75.75 0 0 1 8 .2Z"/></svg>
+        Star on GitHub <span class="star-count" id="stars"></span>
+      </a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <div class="hero">
+    <div class="wrap">
+      <div>
+        <h1 id="headline"><span class="line">Your Flutter app,</span><span class="line">on your phone,</span><span class="line">one scan away.</span></h1>
+        <p class="lede" data-reveal style="--d:3">Run <code>flutter run hub</code>, point your phone camera at the QR code, and install the build over Wi-Fi. No USB cable, no adb pairing, no developer options.</p>
+        <div data-reveal style="--d:4">
+          <div class="install">
+            <code><span class="prompt">$ </span>dart install hub_flutter</code>
+            <button class="copy" type="button" data-copy="dart install hub_flutter">Copy</button>
+          </div>
+          <p class="after">Then run <code>hub setup-shell</code> once, and <code>flutter run hub</code> in any project. Free and open source under the MIT license.</p>
+        </div>
+      </div>
+
+      <div data-reveal style="--d:2">
+        <div class="terminal" id="terminal" aria-label="Interactive terminal demo. Type flutter run hub and press Enter.">
+          <div class="bar" aria-hidden="true">
+            <i></i><i></i><i></i>
+            <span class="title">~/my_app</span>
+            <span class="status" id="term-status">idle</span>
+          </div>
+          <div class="screen" id="screen" role="log" aria-live="polite"></div>
+          <input class="term-input" id="term-input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Terminal input">
+        </div>
+        <div class="term-help">
+          <button class="run-chip" type="button" id="run-chip">
+            <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5v9l7-4.5z" fill="currentColor"/></svg>
+            flutter run hub
+          </button>
+          <span>Or type it. <kbd>Tab</kbd> completes, <kbd>Ctrl</kbd> + <kbd>C</kbd> stops.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section id="how" class="rule">
+    <div class="wrap">
+      <div class="section-head" data-reveal>
+        <h2>Three steps to your first build on a phone</h2>
+        <p>Phone and computer on the same Wi-Fi. That is the whole setup.</p>
+      </div>
+      <ol class="steps">
+        <li data-reveal style="--d:0">
+          <h3>Install the CLI</h3>
+          <p>Once per computer, from pub.dev.</p>
+          <pre><code>dart install hub_flutter
+hub setup-shell</code></pre>
+        </li>
+        <li data-reveal style="--d:1">
+          <h3>Run it in your project</h3>
+          <p>hub builds an APK and starts a small local server.</p>
+          <pre><code>cd my_app
+flutter run hub</code></pre>
+        </li>
+        <li data-reveal style="--d:2">
+          <h3>Scan and install</h3>
+          <p>Open the camera, tap the link, then tap <strong>Install app</strong>. Save a file and the next build shows up on the same page.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="wrap">
+      <div class="section-head" data-reveal>
+        <h2>Built for the way you test on real devices</h2>
+        <p>Everything runs on your computer and your network. Nothing is uploaded anywhere.</p>
+      </div>
+      <dl class="features">
+        <div class="feature" data-reveal>
+          <dt>No cable, no pairing</dt>
+          <dd>Skip USB debugging and wireless adb pairing codes. Any Android phone with a camera and a browser can install your build.</dd>
+        </div>
+        <div class="feature" data-reveal>
+          <dt>Rebuilds when you save</dt>
+          <dd>hub watches <code>lib/</code>, <code>assets/</code> and <code>pubspec.yaml</code>. The page on your phone updates live and offers the new APK as soon as it is ready.</dd>
+        </div>
+        <div class="feature" data-reveal>
+          <dt>Private session links</dt>
+          <dd>Each run creates a random token inside the QR code. Someone else on the same Wi-Fi cannot download your app without it.</dd>
+        </div>
+        <div class="feature" data-reveal>
+          <dt>Browser preview for any phone</dt>
+          <dd><code>flutter run hub --web</code> serves the web build to the phone browser, so you can check layouts on an iPhone too, with nothing to install.</dd>
+        </div>
+        <div class="feature" data-reveal>
+          <dt>Fits your existing commands</dt>
+          <dd><code>hub setup-shell</code> adds one small shell function. <code>flutter run hub</code> starts hub, and every other flutter command works exactly as before.</dd>
+        </div>
+        <div class="feature" data-reveal>
+          <dt>Tells you what is wrong</dt>
+          <dd><code>hub doctor</code> checks Flutter, your project targets, your network address and the shortcut, and says how to fix each problem.</dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="modes-band" id="modes">
+    <div class="wrap">
+      <div class="section-head" data-reveal>
+        <h2>Two ways to open your app</h2>
+        <p>Pick the one that matches what you are testing.</p>
+      </div>
+      <div class="modes" data-reveal>
+        <div class="mode">
+          <span class="cmdline">flutter run hub</span>
+          <h3>Native APK</h3>
+          <p>The real Android app, with every plugin and device API.</p>
+          <ul>
+            <li><strong>Works on</strong> Android</li>
+            <li><strong>Installs</strong> once per build. Android asks for permission the first time.</li>
+            <li><strong>Best for</strong> camera, sensors, notifications, performance</li>
+          </ul>
+        </div>
+        <div class="mode">
+          <span class="cmdline">flutter run hub --web</span>
+          <h3>Browser preview</h3>
+          <p>The web build of your app, opened straight from the QR code.</p>
+          <ul>
+            <li><strong>Works on</strong> Android and iPhone</li>
+            <li><strong>Installs</strong> nothing</li>
+            <li><strong>Best for</strong> layout, typography, flows and quick reviews</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="commands">
+    <div class="wrap">
+      <div class="section-head" data-reveal>
+        <h2>Commands</h2>
+        <p>Every run command works in two spellings: <code>flutter run hub</code> after <code>hub setup-shell</code>, or <code>hub run</code> anywhere. Add <code>--help</code> to any command for all options.</p>
+      </div>
+
+      <div class="cmd-group" data-reveal>
+        <h3>Run your app</h3>
+        <div class="table-scroll">
+          <table class="commands">
+            <tbody>
+              <tr><td><code>flutter run hub</code><span class="or">or <code>hub run</code></span></td><td>Builds a debug APK, serves it on your network and prints the QR code. Rebuilds when you save.</td></tr>
+              <tr><td><code>flutter run hub --web</code><span class="or">or <code>hub run --web</code></span></td><td>Opens the web build in the phone browser. Works on iPhone too.</td></tr>
+              <tr><td><code>flutter run hub --release</code><span class="or">or <code>hub run --release</code></span></td><td>Builds a release APK instead of a debug one.</td></tr>
+              <tr><td><code>flutter run hub --no-watch</code><span class="or">or <code>hub run --no-watch</code></span></td><td>Builds only when you press <kbd>r</kbd>.</td></tr>
+              <tr><td><code>flutter run hub -p 9000</code><span class="or">or <code>hub run --host 192.168.1.10</code></span></td><td>Sets the port or the address the phone uses. Default port is 8787.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="cmd-group" data-reveal>
+        <h3>Set up and check</h3>
+        <div class="table-scroll">
+          <table class="commands">
+            <tbody>
+              <tr><td><code>dart install hub_flutter</code></td><td>Installs the <code>hub</code> command from pub.dev.</td></tr>
+              <tr><td><code>hub setup-shell</code></td><td>Enables <code>flutter run hub</code> in your shell. Undo with <code>hub setup-shell --remove</code>.</td></tr>
+              <tr><td><code>hub doctor</code></td><td>Checks Flutter, the project, the network and the shortcut.</td></tr>
+              <tr><td><code>hub --version</code></td><td>Prints the installed version.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="cmd-group" data-reveal>
+        <h3>While it runs</h3>
+        <div class="table-scroll">
+          <table class="commands">
+            <tbody>
+              <tr><td><kbd>r</kbd></td><td>Rebuild now.</td></tr>
+              <tr><td><kbd>q</kbd> or <kbd>Ctrl</kbd> + <kbd>C</kbd></td><td>Stop hub and the server.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="contribute" class="rule">
+    <div class="wrap contribute-grid">
+      <div>
+        <div class="section-head" data-reveal>
+          <h2>Help make hub better</h2>
+          <p>hub is a young, open source project. Bug reports from real devices and networks are the most useful thing you can send.</p>
+        </div>
+        <div class="actions">
+          <a class="action primary" data-reveal style="--d:0" href="https://github.com/qalvinahmad/hub/issues/new?template=bug_report.yml">
+            <div><strong>Report a bug</strong><span>Include your OS, phone and the output of <code>hub doctor</code>.</span></div>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </a>
+          <a class="action" data-reveal style="--d:1" href="https://github.com/qalvinahmad/hub/issues/new?template=feature_request.yml">
+            <div><strong>Suggest a feature</strong><span>Tell us what you want to test on your phone.</span></div>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </a>
+          <a class="action" data-reveal style="--d:2" href="https://github.com/qalvinahmad/hub/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22">
+            <div><strong>Pick a good first issue</strong><span>Small, well described tasks for new contributors.</span></div>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </a>
+          <a class="action" data-reveal style="--d:3" href="https://pub.dev/packages/hub_flutter">
+            <div><strong>Like it on pub.dev</strong><span>Likes help other Flutter developers find hub.</span></div>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </a>
+        </div>
+      </div>
+      <div data-reveal style="--d:1">
+        <h3>Run hub from source</h3>
+        <p class="source-intro">You need Dart 3.11 or later and Flutter on your PATH.</p>
+        <ol class="dev-steps">
+          <li><div><p>Fork the repository, then clone your fork.</p><pre><code>git clone https://github.com/&lt;you&gt;/hub
+cd hub &amp;&amp; dart pub get</code></pre></div></li>
+          <li><div><p>Activate your local copy as the <code>hub</code> command.</p><pre><code>dart pub global activate --source path .</code></pre></div></li>
+          <li><div><p>Check your change before opening a pull request.</p><pre><code>dart format . &amp;&amp; dart analyze &amp;&amp; dart test</code></pre></div></li>
+          <li><div><p>Open a pull request that explains what changed and how you tested it on a phone. See <a href="https://github.com/qalvinahmad/hub/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>.</p></div></li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <section id="faq">
+    <div class="wrap">
+      <div class="section-head" data-reveal><h2>Questions</h2></div>
+      <div class="faq" data-reveal>
+        <details>
+          <summary>The phone cannot open the page. What should I check?</summary>
+          <div class="answer"><p>Both devices must be on the same Wi-Fi. Some office and public networks block traffic between devices; a phone hotspot is a reliable fallback. Also allow incoming connections on port 8787 in your computer's firewall, and run <code>hub doctor</code> to see which address hub uses.</p></div>
+        </details>
+        <details>
+          <summary>Does it work on iPhone?</summary>
+          <div class="answer"><p>Use <code>flutter run hub --web</code> to open the web build in Safari. Installing native iOS builds needs Apple code signing, which is on the roadmap.</p></div>
+        </details>
+        <details>
+          <summary>Is there hot reload?</summary>
+          <div class="answer"><p>Not yet in APK mode. hub rebuilds and offers the new APK when you save. A companion Android app with live updates is the next milestone.</p></div>
+        </details>
+        <details>
+          <summary>Is <code>flutter run hub</code> part of Flutter?</summary>
+          <div class="answer"><p>No. Flutter does not let tools add their own commands, so <code>hub setup-shell</code> adds a small shell function that forwards <code>flutter run hub</code> to <code>hub run</code>. <code>hub run</code> always works on its own.</p></div>
+        </details>
+        <details>
+          <summary>Does my code leave my computer?</summary>
+          <div class="answer"><p>No. The build runs locally and the APK is served only on your network, behind a random token in the QR code.</p></div>
+        </details>
+        <details>
+          <summary>Android says “App not installed”.</summary>
+          <div class="answer"><p>A debug build cannot replace an installed copy signed with a different key. Uninstall the old app, then tap <strong>Install app</strong> again.</p></div>
+        </details>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>hub is built by <a href="https://github.com/qalvinahmad">qalvinahmad</a> and released under the MIT license.</p>
+    <nav aria-label="Footer">
+      <a href="https://github.com/qalvinahmad/hub">GitHub</a>
+      <a href="https://pub.dev/packages/hub_flutter">pub.dev</a>
+      <a href="https://github.com/qalvinahmad/hub/issues">Issues</a>
+      <a href="https://github.com/qalvinahmad/hub/blob/main/CHANGELOG.md">Changelog</a>
+      <a href="https://github.com/qalvinahmad/hub/blob/main/LICENSE">License</a>
+    </nav>
+  </div>
+</footer>
+
+<script>
+document.documentElement.classList.add("js");
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ---------- Headline: words come into focus ---------- */
+(function headline() {
+  const h1 = document.getElementById("headline");
+  let i = 0;
+  h1.querySelectorAll(".line").forEach((line) => {
+    const words = line.textContent.split(/(\s+)/);
+    line.textContent = "";
+    words.forEach((w) => {
+      if (!w) return;
+      if (/^\s+$/.test(w)) { line.append(w); return; }
+      const span = document.createElement("span");
+      span.className = "word"; span.textContent = w; span.style.setProperty("--i", i++);
+      line.append(span);
+    });
+  });
+  requestAnimationFrame(() => h1.classList.add("play"));
+})();
+
+/* ---------- Scroll progress + header ---------- */
+(function scrollUi() {
+  const bar = document.getElementById("progress");
+  const header = document.getElementById("header");
+  const links = [...document.querySelectorAll(".nav a.text")];
+  const sections = links.map((a) => document.querySelector(a.getAttribute("href")));
+  let ticking = false;
+  function update() {
+    const max = document.documentElement.scrollHeight - innerHeight;
+    bar.style.transform = `scaleX(${max > 0 ? scrollY / max : 0})`;
+    header.classList.toggle("scrolled", scrollY > 8);
+    let current = -1;
+    sections.forEach((s, i) => { if (s && s.getBoundingClientRect().top < innerHeight * 0.4) current = i; });
+    links.forEach((a, i) => a.classList.toggle("active", i === current));
+    ticking = false;
+  }
+  addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
+  addEventListener("resize", update);
+  update();
+})();
+
+/* ---------- Reveal on scroll ---------- */
+(function reveal() {
+  const items = document.querySelectorAll("[data-reveal]");
+  if (reduceMotion || !("IntersectionObserver" in window)) { items.forEach((el) => el.classList.add("in")); return; }
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
+  }, { rootMargin: "0px 0px -8% 0px", threshold: 0.12 });
+  items.forEach((el) => io.observe(el));
+})();
+
+/* ---------- FAQ: animate open and close ---------- */
+document.querySelectorAll(".faq details").forEach((d) => {
+  const summary = d.querySelector("summary");
+  const answer = d.querySelector(".answer");
+  summary.addEventListener("click", (e) => {
+    if (reduceMotion || !answer.animate) return;
+    e.preventDefault();
+    if (d.open) {
+      const a = answer.animate([{ height: answer.offsetHeight + "px", opacity: 1 }, { height: "0px", opacity: 0 }], { duration: 260, easing: "ease-in" });
+      a.onfinish = () => { d.open = false; };
+    } else {
+      d.open = true;
+      const h = answer.offsetHeight;
+      answer.animate([{ height: "0px", opacity: 0 }, { height: h + "px", opacity: 1 }], { duration: 360, easing: "cubic-bezier(.16,1,.3,1)" });
+    }
+  });
+});
+
+/* ---------- Copy button ---------- */
+document.querySelectorAll("[data-copy]").forEach((button) => {
+  button.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(button.dataset.copy); button.textContent = "Copied"; }
+    catch { button.textContent = "Select"; }
+    setTimeout(() => (button.textContent = "Copy"), 1800);
+  });
+});
+
+/* ---------- GitHub stars ---------- */
+fetch("https://api.github.com/repos/qalvinahmad/hub")
+  .then((r) => (r.ok ? r.json() : null))
+  .then((repo) => {
+    if (repo && typeof repo.stargazers_count === "number" && repo.stargazers_count > 0) {
+      document.getElementById("stars").textContent = repo.stargazers_count.toLocaleString();
+    }
+  })
+  .catch(() => {});
+
+/* ---------- Interactive terminal ---------- */
+(function terminal() {
+  // QR modules for https://github.com/qalvinahmad/hub, one string per row.
+  const QR = "11111110010011001001001111111|10000010001110111011001000001|10111010111011101010001011101|10111010011101110010001011101|10111010001000100111001011101|10000010010001000101101000001|11111110101010101010101111111|00000000111011101111000000000|11101111101100111100111000100|10110100001100110000101001001|00011011010001001100011010111|01011001000100000101000110010|00010111000010001100011001011|01110101100111001100111001001|01100010001110100010001011011|01110101110011111110111001010|10010010101100100101101101011|01001000110100101000011001101|10110011110001001010010110011|01111000010100010101111111010|10110011010010011101111110000|00000000100111001001100010111|11111110111110100001101011011|10000010110011101110100011011|10111010110100111100111110001|10111010000100100100100110111|10111010101001001011000111001|10000010101100011111110010010|11111110111010001101110110011".split("|");
+  const COMMANDS = ["flutter run hub", "hub run"];
+  const term = document.getElementById("terminal");
+  const screen = document.getElementById("screen");
+  const input = document.getElementById("term-input");
+  const status = document.getElementById("term-status");
+  const chip = document.getElementById("run-chip");
+
+  let buffer = "";
+  let running = false;
+  let session = 0;          // bumps on every run and stop, so stale timers do nothing
+  let build = 0;
+  let history = [];
+  let historyIndex = 0;
+  let touched = false;
+  let promptEl = null;
+  let busyRebuild = false;
+
+  const sleep = (ms) => new Promise((r) => setTimeout(r, reduceMotion ? Math.min(ms, 40) : ms));
+  const alive = (id) => id === session && running;
+
+  function scrollDown() { screen.scrollTop = screen.scrollHeight; }
+
+  function line(html, cls) {
+    const el = document.createElement("div");
+    el.className = "line" + (cls ? " " + cls : "");
+    el.innerHTML = html;
+    if (promptEl && promptEl.parentNode === screen) screen.insertBefore(el, promptEl);
+    else screen.append(el);
+    scrollDown();
+    return el;
+  }
+  const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  function suggestion() {
+    if (!buffer) return COMMANDS[0];
+    const match = COMMANDS.find((c) => c.startsWith(buffer) && c !== buffer);
+    return match ? match.slice(buffer.length) : "";
+  }
+
+  function renderPrompt() {
+    if (!promptEl) {
+      promptEl = document.createElement("div");
+      promptEl.className = "line prompt-line";
+      screen.append(promptEl);
+    }
+    const ghost = suggestion();
+    promptEl.innerHTML =
+      '<span class="t-ok">➜</span> <span class="t-path">my_app</span> ' +
+      `<span>${esc(buffer)}</span><span class="cursor"></span><span class="ghost">${esc(ghost)}</span>`;
+    scrollDown();
+  }
+
+  function hidePrompt() { if (promptEl) { promptEl.remove(); promptEl = null; } }
+
+  function setStatus(text, on) { status.textContent = text; term.classList.toggle("running", !!on); }
+
+  function qrBlock() {
+    const quiet = 2, size = QR.length + quiet * 2, ns = "http://www.w3.org/2000/svg";
+    const wrap = document.createElement("div");
+    wrap.className = "qr-block";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", `0 0 ${size} ${size}`);
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", "QR code linking to github.com/qalvinahmad/hub");
+    const bg = document.createElementNS(ns, "rect");
+    bg.setAttribute("width", size); bg.setAttribute("height", size); bg.setAttribute("fill", "#fff");
+    svg.append(bg);
+    const rows = QR.map((row, y) => {
+      const g = document.createElementNS(ns, "g");
+      g.style.opacity = 0;
+      [...row].forEach((bit, x) => {
+        if (bit !== "1") return;
+        const r = document.createElementNS(ns, "rect");
+        r.setAttribute("x", x + quiet); r.setAttribute("y", y + quiet);
+        r.setAttribute("width", 1.02); r.setAttribute("height", 1.02); r.setAttribute("fill", "#161A23");
+        g.append(r);
+      });
+      svg.append(g);
+      return g;
+    });
+    wrap.append(svg);
+    return { wrap, rows };
+  }
+
+  async function progress(id, label, ms) {
+    const el = line("");
+    const steps = 24;
+    for (let i = 0; i <= steps; i++) {
+      if (!alive(id)) return false;
+      const filled = Math.round((i / steps) * 20);
+      const pct = String(Math.round((i / steps) * 100)).padStart(3, " ");
+      el.innerHTML = `<span class="t-dim">${label}</span> <span class="bar-progress">${"█".repeat(filled)}</span><span class="t-dim">${"░".repeat(20 - filled)}</span> ${pct}%`;
+      scrollDown();
+      await sleep(ms / steps);
+    }
+    return true;
+  }
+
+  async function runBuild(id, reason) {
+    busyRebuild = true;
+    if (reason) line(`<span class="t-dim">${reason}</span>`);
+    const ok = await progress(id, "Building debug APK", build === 0 ? 2600 : 1400);
+    busyRebuild = false;
+    if (!ok || !alive(id)) return;
+    build++;
+    const secs = build === 1 ? 41 : 9 + Math.floor(Math.random() * 6);
+    line(`<span class="t-ok">✓</span> Build #${build} ready in ${secs}s (18.${build + 1} MB). Tap <span class="t-strong">Install app</span> on your phone.`);
+  }
+
+  async function startHub(cmd) {
+    const id = ++session;
+    running = true;
+    hidePrompt();
+    setStatus("running", true);
+    line(`<span class="t-ok">➜</span> <span class="t-path">my_app</span> ${esc(cmd)}`);
+    await sleep(380); if (!alive(id)) return;
+    line('<span class="t-ok">✓</span> Flutter project detected <span class="t-dim">(my_app)</span>');
+    await sleep(320); if (!alive(id)) return;
+    line('<span class="t-ok">✓</span> Server started on <span class="t-link">192.168.1.10:8787</span>');
+    await sleep(320); if (!alive(id)) return;
+    line("");
+    line('<span class="t-strong">hub</span> <span class="t-dim">·</span> my_app <span class="t-dim">(debug APK)</span>');
+    const holder = line("");
+    const { wrap, rows } = qrBlock();
+    holder.append(wrap);
+    for (const r of rows) { if (!alive(id)) return; r.style.opacity = 1; scrollDown(); await sleep(26); }
+    const scan = document.createElement("div"); scan.className = "scanline"; wrap.append(scan);
+    line("Scan with your phone camera. Phone and computer must be on the same Wi-Fi.");
+    line('<span class="t-link">http://192.168.1.10:8787/?t=Xk2fQ9aLw0</span>');
+    line('<span class="t-dim">r rebuild   q quit   Ctrl+C stop</span>');
+    line("");
+    await sleep(500); if (!alive(id)) return;
+    await runBuild(id);
+    await sleep(1300); if (!alive(id)) return;
+    line('<span class="t-amber">●</span> Phone connected <span class="t-dim">(Pixel 8, Chrome)</span>');
+    await sleep(900); if (!alive(id)) return;
+    line('<span class="t-dim">Watching lib/, assets/ and pubspec.yaml for changes…</span>');
+    await sleep(4200); if (!alive(id) || busyRebuild) return;
+    await runBuild(id, "Change detected in lib/main.dart");
+  }
+
+  function stop(how) {
+    if (!running) return;
+    session++;
+    running = false;
+    busyRebuild = false;
+    line(how === "q" ? "q" : '<span class="t-dim">^C</span>');
+    line("Stopping hub…");
+    line('<span class="t-dim">Server closed. Phone disconnected.</span>');
+    line("");
+    setStatus("idle", false);
+    buffer = "";
+    renderPrompt();
+  }
+
+  function execute() {
+    const cmd = buffer.trim().replace(/\s+/g, " ");
+    if (cmd) { history.push(cmd); historyIndex = history.length; }
+    buffer = "";
+    if (!cmd) { hidePrompt(); line('<span class="t-ok">➜</span> <span class="t-path">my_app</span>'); renderPrompt(); return; }
+    if (cmd === "clear") { screen.innerHTML = ""; promptEl = null; renderPrompt(); return; }
+    if (COMMANDS.includes(cmd)) { build = 0; startHub(cmd); return; }
+    hidePrompt();
+    line(`<span class="t-ok">➜</span> <span class="t-path">my_app</span> ${esc(cmd)}`);
+    if (cmd.startsWith("flutter") || cmd.startsWith("hub")) {
+      line('<span class="t-dim">This demo only runs </span><span class="t-strong">flutter run hub</span><span class="t-dim">. Press Tab to complete it.</span>');
+    } else {
+      line(`<span class="t-err">zsh: command not found: ${esc(cmd.split(" ")[0])}</span>`);
+      line('<span class="t-dim">Try </span><span class="t-strong">flutter run hub</span>');
+    }
+    renderPrompt();
+  }
+
+  async function typeAndRun(text) {
+    if (running) stop();
+    buffer = "";
+    term.classList.add("typing");
+    renderPrompt();
+    for (const ch of text) { buffer += ch; renderPrompt(); await sleep(55 + Math.random() * 45); }
+    term.classList.remove("typing");
+    await sleep(260);
+    execute();
+  }
+
+  function focusInput() { touched = true; input.focus({ preventScroll: true }); }
+
+  term.addEventListener("click", focusInput);
+  input.addEventListener("focus", () => term.classList.add("focused"));
+  input.addEventListener("blur", () => term.classList.remove("focused"));
+
+  input.addEventListener("keydown", (e) => {
+    touched = true;
+    const key = e.key;
+    if (e.ctrlKey && (key === "c" || key === "C")) { e.preventDefault(); if (running) stop(); else { line(`<span class="t-ok">➜</span> <span class="t-path">my_app</span> ${esc(buffer)}<span class="t-dim">^C</span>`); buffer = ""; renderPrompt(); } return; }
+    if (e.ctrlKey && (key === "l" || key === "L")) { e.preventDefault(); screen.innerHTML = ""; promptEl = null; if (!running) renderPrompt(); return; }
+    if (e.metaKey || e.altKey || e.ctrlKey) return;
+    if (running) {
+      e.preventDefault();
+      if (key === "q") stop("q");
+      if (key === "r" && !busyRebuild) runBuild(session, "Rebuild requested");
+      return;
+    }
+    if (key === "Tab" || (key === "ArrowRight" && suggestion())) { e.preventDefault(); buffer += suggestion(); renderPrompt(); return; }
+    if (key === "Enter") { e.preventDefault(); execute(); return; }
+    if (key === "Backspace") { e.preventDefault(); buffer = buffer.slice(0, -1); renderPrompt(); return; }
+    if (key === "ArrowUp") { e.preventDefault(); if (historyIndex > 0) { buffer = history[--historyIndex]; renderPrompt(); } return; }
+    if (key === "ArrowDown") { e.preventDefault(); historyIndex = Math.min(history.length, historyIndex + 1); buffer = history[historyIndex] || ""; renderPrompt(); return; }
+    if (key.length === 1) { e.preventDefault(); if (buffer.length < 60) { buffer += key; renderPrompt(); } }
+  });
+
+  // Mobile keyboards often send text through input events instead of keydown keys.
+  input.addEventListener("input", () => {
+    if (!input.value) return;
+    if (!running) { buffer = (buffer + input.value).slice(0, 60); renderPrompt(); }
+    input.value = "";
+  });
+
+  chip.addEventListener("click", () => { touched = true; typeAndRun("flutter run hub"); });
+
+  line('<span class="t-dim">Last login on ttys002. This terminal is a live demo.</span>');
+  line('<span class="t-dim">Type </span><span class="t-strong">flutter run hub</span><span class="t-dim"> and press Enter.</span>');
+  line("");
+  renderPrompt();
+
+  // Play once by itself if the visitor has not touched the terminal yet.
+  const io = "IntersectionObserver" in window ? new IntersectionObserver((entries) => {
+    if (entries.some((e) => e.isIntersecting)) {
+      io.disconnect();
+      setTimeout(() => { if (!touched && !running) typeAndRun("flutter run hub"); }, 2200);
+    }
+  }, { threshold: 0.5 }) : null;
+  if (io) io.observe(term);
+})();
+</script>
+</body>
+</html>

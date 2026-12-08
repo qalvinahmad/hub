@@ -6,9 +6,9 @@ import 'package:qr/qr.dart';
 /// Light modules are drawn as filled blocks. On a dark terminal this gives
 /// the dark-on-light QR code that phone cameras expect.
 String renderTerminalQr(String data, {int quietZone = 2}) {
-  final code = QrCode.fromData(
-    data: data,
-    errorCorrectLevel: QrErrorCorrectLevel.L,
+  final code = QrCode(
+    payload: QrPayload.fromString(data),
+    errorCorrectLevel: QrErrorCorrectLevel.low,
   );
   final image = QrImage(code);
   final size = image.moduleCount;

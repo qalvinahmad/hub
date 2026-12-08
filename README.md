@@ -1,5 +1,7 @@
 # hub
 
+[Website](https://qalvinahmad.github.io/hub/) | [pub.dev](https://pub.dev/packages/hub_flutter) | [Report a bug](https://github.com/qalvinahmad/hub/issues/new?template=bug_report.yml)
+
 Run your Flutter app on a real phone over Wi-Fi. Type one command, scan the QR code with your phone camera, and install the app. No USB cable, no `adb pair`, no developer options.
 
 ```
@@ -27,9 +29,7 @@ $ flutter run hub
 dart install hub_flutter
 ```
 
-On Dart versions before 3.10, use `dart pub global activate hub_flutter`.
-
-Make sure Dart's global bin folder is on your `PATH` (the installer prints the exact folder if it is not). Then check your setup:
+Requires Dart 3.11 or later (bundled with recent Flutter releases). Make sure Dart's global bin folder is on your `PATH` (the installer prints the exact folder if it is not). Then check your setup:
 
 ```bash
 hub doctor
@@ -113,6 +113,10 @@ Runs the app with `flutter run -d web-server` and shows a QR code that opens it 
 - Hub companion app for Android: scan once, get updates without reinstalling.
 - Hot reload on the phone through the companion app.
 - iOS support.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Bug reports with the output of `hub doctor` help the most.
 
 ## License
 

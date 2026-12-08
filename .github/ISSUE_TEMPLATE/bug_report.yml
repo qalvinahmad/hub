@@ -1,0 +1,45 @@
+name: Bug report
+description: Something in hub does not work as described.
+labels: [bug]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you run, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `hub doctor`
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Terminal output of `hub run`
+      description: Paste the lines around the error.
+      render: text
+  - type: input
+    id: computer
+    attributes:
+      label: Computer
+      placeholder: macOS 15.2, Apple silicon
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and browser
+      placeholder: Pixel 8, Android 15, Chrome
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mode
+      options:
+        - APK (hub run)
+        - Web (hub run --web)
+        - Shell shortcut (flutter run hub)
+        - Other

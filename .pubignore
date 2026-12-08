@@ -1,0 +1,13 @@
+# Files left out of the pub.dev package.
+# A .pubignore replaces .gitignore for pub, so repeat those entries here.
+.dart_tool/
+build/
+pubspec.lock
+.idea/
+.vscode/
+*.iml
+.DS_Store
+docs/
+.github/
+/index.html
+_github/
