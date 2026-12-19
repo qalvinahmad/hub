@@ -38,10 +38,11 @@ class ShellIntegration {
   static Future<String?> _powershellProfile() async {
     for (final executable in ['pwsh', 'powershell']) {
       try {
-        final result = await Process.run(
-          executable,
-          ['-NoProfile', '-Command', r'$PROFILE'],
-        );
+        final result = await Process.run(executable, [
+          '-NoProfile',
+          '-Command',
+          r'$PROFILE',
+        ]);
         final path = '${result.stdout}'.trim();
         if (result.exitCode == 0 && path.isNotEmpty) return path;
       } on ProcessException {
@@ -55,7 +56,8 @@ class ShellIntegration {
   /// and passes every other flutter command through untouched.
   String get snippet {
     final body = switch (kind) {
-      ShellKind.posix => r'''
+      ShellKind.posix =>
+        r'''
 flutter() {
   if [ "$1" = "run" ] && [ "$2" = "hub" ]; then
     shift 2
@@ -64,7 +66,8 @@ flutter() {
     command flutter "$@"
   fi
 }''',
-      ShellKind.fish => r'''
+      ShellKind.fish =>
+        r'''
 function flutter
   if test (count $argv) -ge 2; and test "$argv[1]" = run; and test "$argv[2]" = hub
     command hub run $argv[3..-1]
@@ -72,7 +75,8 @@ function flutter
     command flutter $argv
   end
 end''',
-      ShellKind.powershell => r'''
+      ShellKind.powershell =>
+        r'''
 function flutter {
   if ($args.Count -ge 2 -and $args[0] -eq 'run' -and $args[1] -eq 'hub') {
     & hub run @($args | Select-Object -Skip 2)
@@ -92,7 +96,9 @@ function flutter {
 
   /// Adds the snippet, replacing an older copy if there is one.
   void install() {
-    final current = rcFile.existsSync() ? _withoutBlock(rcFile.readAsStringSync()) : '';
+    final current = rcFile.existsSync()
+        ? _withoutBlock(rcFile.readAsStringSync())
+        : '';
     final separator = current.isEmpty || current.endsWith('\n') ? '' : '\n';
     rcFile.parent.createSync(recursive: true);
     rcFile.writeAsStringSync('$current$separator\n$snippet');
@@ -109,13 +115,14 @@ function flutter {
     final pattern = RegExp(
       '\\n?${RegExp.escape(_startMarker)}[\\s\\S]*?${RegExp.escape(_endMarker)}\\n?',
     );
-    final result =
-        content.replaceAll(pattern, '\n').replaceAll(RegExp(r'\n{2,}$'), '\n');
+    final result = content
+        .replaceAll(pattern, '\n')
+        .replaceAll(RegExp(r'\n{2,}$'), '\n');
     return result.trim().isEmpty ? '' : result;
   }
 
   String get reloadHint => switch (kind) {
-        ShellKind.posix || ShellKind.fish => 'source ${rcFile.path}',
-        ShellKind.powershell => r'. $PROFILE',
-      };
+    ShellKind.posix || ShellKind.fish => 'source ${rcFile.path}',
+    ShellKind.powershell => r'. $PROFILE',
+  };
 }

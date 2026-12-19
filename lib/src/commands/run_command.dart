@@ -66,7 +66,9 @@ class RunCommand extends Command<int> {
 
     final flutter = await flutterVersion();
     if (flutter == null) {
-      logger.error('Flutter was not found on your PATH. Install it from https://flutter.dev.');
+      logger.error(
+        'Flutter was not found on your PATH. Install it from https://flutter.dev.',
+      );
       return 69;
     }
 
@@ -125,9 +127,18 @@ class RunCommand extends Command<int> {
       return 69;
     }
 
-    _printBanner(project, server.pageUrl, mode: release ? 'release APK' : 'debug APK');
+    _printBanner(
+      project,
+      server.pageUrl,
+      mode: release ? 'release APK' : 'debug APK',
+    );
 
     final builder = ApkBuilder(project, release: release);
+    // Each finished build is copied here, so a phone that is still
+    // downloading build N keeps a complete file while build N+1 overwrites
+    // Flutter's output APK.
+    final snapshots = Directory.systemTemp.createTempSync('hub_');
+    File? served;
     var building = false;
     var pending = false;
     var buildNumber = 0;
@@ -141,18 +152,32 @@ class RunCommand extends Command<int> {
       do {
         pending = false;
         server.broadcast({'status': 'building'});
-        logger.info(logger.dim('Building ${release ? 'release' : 'debug'} APK…'));
+        logger.info(
+          logger.dim('Building ${release ? 'release' : 'debug'} APK…'),
+        );
         final timer = Stopwatch()..start();
         final result = await builder.build();
         if (result.ok) {
           buildNumber++;
-          server.apk = result.apk;
+          final previous = served;
+          served = result.apk!.copySync(
+            p.join(snapshots.path, 'build-$buildNumber.apk'),
+          );
+          server.apk = served;
+          // Keep the previous build for a while: a phone may still be
+          // downloading it.
+          if (previous != null) {
+            Timer(const Duration(minutes: 2), () {
+              if (previous.existsSync()) previous.deleteSync();
+            });
+          }
           server.broadcast({
             'status': 'ready',
             'build': buildNumber,
             'url': '/app.apk?t=$token&b=$buildNumber',
           });
-          final size = (result.apk!.lengthSync() / (1024 * 1024)).toStringAsFixed(1);
+          final size = (result.apk!.lengthSync() / (1024 * 1024))
+              .toStringAsFixed(1);
           logger.success(
             'Build #$buildNumber ready in ${timer.elapsed.inSeconds}s ($size MB). '
             'Tap "Install app" on your phone.',
@@ -173,7 +198,11 @@ class RunCommand extends Command<int> {
         if (name.startsWith('.') || name.endsWith('~')) return;
         debounce?.cancel();
         debounce = Timer(const Duration(milliseconds: 800), () {
-          logger.info(logger.dim('Change detected in ${p.relative(event.path, from: project.root.path)}'));
+          logger.info(
+            logger.dim(
+              'Change detected in ${p.relative(event.path, from: project.root.path)}',
+            ),
+          );
           build();
         });
       }
@@ -184,7 +213,9 @@ class RunCommand extends Command<int> {
           subscriptions.add(DirectoryWatcher(dir.path).events.listen(onChange));
         }
       }
-      subscriptions.add(FileWatcher(project.path('pubspec.yaml')).events.listen(onChange));
+      subscriptions.add(
+        FileWatcher(project.path('pubspec.yaml')).events.listen(onChange),
+      );
     }
 
     final done = Completer<int>();
@@ -195,6 +226,7 @@ class RunCommand extends Command<int> {
         await subscription.cancel();
       }
       await server.stop();
+      if (snapshots.existsSync()) snapshots.deleteSync(recursive: true);
       _restoreTerminal();
       done.complete(0);
     }
@@ -217,7 +249,11 @@ class RunCommand extends Command<int> {
 
     final url = 'http://$host:$port';
     _printBanner(project, url, mode: 'web (open in the phone browser)');
-    logger.info(logger.dim('Starting flutter run -d web-server. Flutter keys (R, q) work below.\n'));
+    logger.info(
+      logger.dim(
+        'Starting flutter run -d web-server. Flutter keys (R, q) work below.\n',
+      ),
+    );
 
     final process = await Process.start(
       'flutter',
@@ -237,17 +273,25 @@ class RunCommand extends Command<int> {
     return process.exitCode;
   }
 
-  void _printBanner(FlutterProject project, String url, {required String mode}) {
+  void _printBanner(
+    FlutterProject project,
+    String url, {
+    required String mode,
+  }) {
     logger
       ..info('')
-      ..info('  ${logger.bold('hub')} ${logger.dim('·')} ${project.name} ${logger.dim('($mode)')}')
+      ..info(
+        '  ${logger.bold('hub')} ${logger.dim('·')} ${project.name} ${logger.dim('($mode)')}',
+      )
       ..info('');
     for (final line in renderTerminalQr(url).split('\n')) {
       if (line.isNotEmpty) logger.info('  $line');
     }
     logger
       ..info('')
-      ..info('  Scan with your phone camera. Phone and computer must be on the same Wi-Fi.')
+      ..info(
+        '  Scan with your phone camera. Phone and computer must be on the same Wi-Fi.',
+      )
       ..info('  ${logger.cyan(url)}')
       ..info('')
       ..info(logger.dim('  r  rebuild   q  quit'))

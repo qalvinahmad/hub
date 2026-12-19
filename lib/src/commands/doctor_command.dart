@@ -15,7 +15,8 @@ class DoctorCommand extends Command<int> {
   String get name => 'doctor';
 
   @override
-  String get description => 'Check that this computer and project are ready for hub.';
+  String get description =>
+      'Check that this computer and project are ready for hub.';
 
   @override
   Future<int> run() async {
@@ -59,7 +60,9 @@ class DoctorCommand extends Command<int> {
     if (shell != null && shell.isInstalled) {
       logger.success('`flutter run hub` shortcut enabled');
     } else {
-      logger.warn('`flutter run hub` shortcut not enabled. Run `hub setup-shell`.');
+      logger.warn(
+        '`flutter run hub` shortcut not enabled. Run `hub setup-shell`.',
+      );
     }
 
     logger.info('');

@@ -74,17 +74,18 @@ class DevServer {
     await _server?.close(force: true);
   }
 
-  late final Handler _socketHandler = webSocketHandler(
-    (WebSocketChannel socket, String? _) {
-      _clients.add(socket);
-      socket.sink.add(jsonEncode(_state));
-      socket.stream.listen(
-        (_) {},
-        onDone: () => _clients.remove(socket),
-        onError: (Object _) => _clients.remove(socket),
-      );
-    },
-  );
+  late final Handler _socketHandler = webSocketHandler((
+    WebSocketChannel socket,
+    String? _,
+  ) {
+    _clients.add(socket);
+    socket.sink.add(jsonEncode(_state));
+    socket.stream.listen(
+      (_) {},
+      onDone: () => _clients.remove(socket),
+      onError: (Object _) => _clients.remove(socket),
+    );
+  });
 
   FutureOr<Response> _handle(Request request) {
     final path = request.url.path;

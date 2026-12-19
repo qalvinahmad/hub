@@ -35,10 +35,10 @@ class FlutterProject {
       RegExp(r'^\s+sdk:\s*flutter\s*$', multiLine: true).hasMatch(content);
 
   /// Reads the `name:` field of a pubspec.
-  static String? readName(String content) =>
-      RegExp(r'^name:\s*([A-Za-z0-9_]+)', multiLine: true)
-          .firstMatch(content)
-          ?.group(1);
+  static String? readName(String content) => RegExp(
+    r'^name:\s*([A-Za-z0-9_]+)',
+    multiLine: true,
+  ).firstMatch(content)?.group(1);
 
   /// Absolute path of [relative] inside the project.
   String path(String relative) => p.join(root.path, relative);

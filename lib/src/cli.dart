@@ -10,10 +10,10 @@ import 'version.dart';
 /// Entry point for the `hub` executable.
 class HubCommandRunner extends CommandRunner<int> {
   HubCommandRunner()
-      : super(
-          'hub',
-          'Run your Flutter app on a real phone over Wi-Fi by scanning a QR code.',
-        ) {
+    : super(
+        'hub',
+        'Run your Flutter app on a real phone over Wi-Fi by scanning a QR code.',
+      ) {
     argParser.addFlag(
       'version',
       negatable: false,

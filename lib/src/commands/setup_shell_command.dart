@@ -55,10 +55,12 @@ class SetupShellCommand extends Command<int> {
     logger
       ..success('Added the `flutter run hub` shortcut to ${shell.rcFile.path}.')
       ..info('Open a new terminal, or run: ${logger.cyan(shell.reloadHint)}')
-      ..info(logger.dim(
-        'Other flutter commands are passed through unchanged. '
-        'Undo with `hub setup-shell --remove`.',
-      ));
+      ..info(
+        logger.dim(
+          'Other flutter commands are passed through unchanged. '
+          'Undo with `hub setup-shell --remove`.',
+        ),
+      );
     return 0;
   }
 }

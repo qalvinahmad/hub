@@ -4,10 +4,9 @@ import 'package:test/test.dart';
 void main() {
   group('renderTerminalQr', () {
     test('draws a square block of equal-width lines', () {
-      final lines = renderTerminalQr('http://192.168.1.10:8787/?t=abc')
-          .split('\n')
-          .where((line) => line.isNotEmpty)
-          .toList();
+      final lines = renderTerminalQr(
+        'http://192.168.1.10:8787/?t=abc',
+      ).split('\n').where((line) => line.isNotEmpty).toList();
 
       expect(lines, isNotEmpty);
       final width = lines.first.length;
@@ -17,7 +16,9 @@ void main() {
     });
 
     test('starts and ends with a light quiet zone', () {
-      final lines = renderTerminalQr('hub').split('\n').where((l) => l.isNotEmpty);
+      final lines = renderTerminalQr(
+        'hub',
+      ).split('\n').where((l) => l.isNotEmpty);
       expect(lines.first, matches(RegExp(r'^█+$')));
     });
   });

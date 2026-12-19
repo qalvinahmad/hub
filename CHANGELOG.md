@@ -1,3 +1,9 @@
+## Unreleased
+
+- Serve each build from its own copy, so a phone that is still downloading an APK is not cut off when the next build overwrites Flutter's output.
+- Add tests for the local server (session token, health check, APK download, WebSocket state), session tokens and the landing page.
+- Update `lints` to 6.x and format with the current Dart formatter.
+
 ## 0.1.1
 
 - Update to `qr` 4.x (requires Dart 3.11 or later).

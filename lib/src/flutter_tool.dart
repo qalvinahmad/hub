@@ -7,11 +7,9 @@ import 'project.dart';
 /// not on the PATH.
 Future<String?> flutterVersion() async {
   try {
-    final result = await Process.run(
-      'flutter',
-      ['--version'],
-      runInShell: Platform.isWindows,
-    );
+    final result = await Process.run('flutter', [
+      '--version',
+    ], runInShell: Platform.isWindows);
     if (result.exitCode != 0) return null;
     final output = '${result.stdout}'.trim();
     return output.isEmpty ? null : output.split('\n').first.trim();
@@ -38,9 +36,11 @@ class ApkBuilder {
   final FlutterProject project;
   final bool release;
 
-  File get apkFile => File(project.path(
-        'build/app/outputs/flutter-apk/${release ? 'app-release.apk' : 'app-debug.apk'}',
-      ));
+  File get apkFile => File(
+    project.path(
+      'build/app/outputs/flutter-apk/${release ? 'app-release.apk' : 'app-debug.apk'}',
+    ),
+  );
 
   Future<BuildResult> build() async {
     final Process process;
