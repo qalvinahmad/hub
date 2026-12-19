@@ -4,6 +4,8 @@
 
 Run your Flutter app on a real phone over Wi-Fi. Type one command, scan the QR code with your phone camera, and install the app. No USB cable, no `adb pair`, no developer options.
 
+![hub: build, scan, install](https://raw.githubusercontent.com/qalvinahmad/hub/main/.github/showcase/hub-promo.gif)
+
 ```
 $ flutter run hub
 
@@ -107,6 +109,18 @@ Runs the app with `flutter run -d web-server` and shows a QR code that opens it 
 ## How it works
 
 `hub run` runs `flutter build apk`, then serves the APK from a local HTTP server. The QR code holds the server address and a random session token; requests without the token are refused. The page on the phone listens over a WebSocket and shows each new build as soon as it is ready.
+
+## Screenshots
+
+The page on the phone follows the build live and offers each new APK as soon as it is ready. It follows the phone's light or dark theme.
+
+| Building | Ready | Build failed |
+| --- | --- | --- |
+| ![Building](https://raw.githubusercontent.com/qalvinahmad/hub/main/.github/showcase/screenshots/phone-building-light.png) | ![Ready to install](https://raw.githubusercontent.com/qalvinahmad/hub/main/.github/showcase/screenshots/phone-ready-light.png) | ![Build failed](https://raw.githubusercontent.com/qalvinahmad/hub/main/.github/showcase/screenshots/phone-failed-dark.png) |
+
+`hub run` in the terminal:
+
+![hub run in a terminal](https://raw.githubusercontent.com/qalvinahmad/hub/main/.github/showcase/screenshots/terminal-run.png)
 
 ## Roadmap
 
