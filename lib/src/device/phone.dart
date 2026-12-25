@@ -327,6 +327,7 @@ Future<List<Phone>> findPhones(Adb adb) async {
           name: model.isEmpty
               ? device.serial
               : maker.isEmpty ||
+                    maker.toLowerCase() == 'unknown' ||
                     model.toLowerCase().startsWith(maker.toLowerCase())
               ? model
               : '${maker[0].toUpperCase()}${maker.substring(1)} $model',
