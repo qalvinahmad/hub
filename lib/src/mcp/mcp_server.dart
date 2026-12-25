@@ -220,8 +220,12 @@ base class HubMcpServer extends MCPServer
 
   static List<Content> _text(String text) => [TextContent(text: text)];
 
-  static List<Content> _json(Object? value) =>
-      _text(const JsonEncoder.withIndent(' ').convert(value));
+  static List<Content> _json(Object? value) => _text(_encode(value));
+
+  /// One list item per line: easy to read without paying for indentation.
+  static String _encode(Object? value) => value is List && value.isNotEmpty
+      ? '[\n${value.map(jsonEncode).join(',\n')}\n]'
+      : jsonEncode(value);
 
   void _register() {
     _tool(
@@ -805,7 +809,7 @@ base class HubMcpServer extends MCPServer
         .reduce((a, b) => a.intersection(b));
     return [
       TextContent(
-        text: const JsonEncoder.withIndent(' ').convert([
+        text: _encode([
           for (final v in views)
             {
               ...v.problems,

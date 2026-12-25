@@ -139,7 +139,7 @@ void main() {
     // Listing works, so the agent can tell the user what to approve.
     final (ok, text) = await call(server, 'devices');
     expect(ok, isTrue);
-    expect(text, contains('"approved": false'));
+    expect(text, contains('"approved":false'));
   });
 
   test('taps by text and records the action for the mirror', () async {

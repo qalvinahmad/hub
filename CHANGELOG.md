@@ -1,5 +1,7 @@
 ## Unreleased
 
+- `hub pair`, `hub allow` and `hub mirror`: show and control several Android phones on the computer. `hub run --mirror` also installs and opens each build on them.
+- `hub mcp`: an MCP server that lets agents see and use your app on approved phones, read overflows, exceptions and crashes, and inspect the installed APK. `hub stop` blocks it at once.
 - Serve each build from its own copy, so a phone that is still downloading an APK is not cut off when the next build overwrites Flutter's output.
 - Add tests for the local server (session token, health check, APK download, WebSocket state), session tokens and the landing page.
 - Update `lints` to 6.x and format with the current Dart formatter.

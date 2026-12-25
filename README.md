@@ -88,12 +88,69 @@ Runs the app with `flutter run -d web-server` and shows a QR code that opens it 
 | `--no-watch` | Do not rebuild on file changes. Press `r` to rebuild. |
 | `-p, --port` | Port to serve on. Default `8787`; the next free port is used if taken. |
 | `--host` | Address for the phone to use, if the detected one is wrong. |
+| `--mirror` | Also mirror the phones, and install and open each build on them. |
+
+## Mirror and control phones
+
+hub can show the screens of your Android phones on the computer and let an agent such as Claude Code or Cursor test your app on them. Unlike `hub run`, this uses `adb`, so each phone needs developer options once:
+
+- **Android 11 or later:** turn on **Wireless debugging**, run `hub pair`, then choose **Pair device with QR code** and scan. Repeat for each phone.
+- **Older phones:** turn on **USB debugging** and connect a cable.
+- Some brands also need **USB debugging (Security settings)** before they accept taps.
+
+```bash
+hub pair              # scan once per phone
+hub allow             # approve the connected phones
+hub mirror            # screens in the browser: click, drag, scroll, type
+hub run --mirror      # all of it, and every build is installed and opened on the phones
+```
+
+The first mirror downloads the [scrcpy](https://github.com/Genymobile/scrcpy) server (Apache-2.0) and checks its SHA-256. The page needs a browser with WebCodecs, such as Chrome or Edge.
+
+### Agents (MCP)
+
+In Claude Code, inside your Flutter project:
+
+```bash
+claude mcp add hub -- hub mcp
+```
+
+In Cursor, `.cursor/mcp.json`:
+
+```json
+{ "mcpServers": { "hub": { "command": "hub", "args": ["mcp", "--project", "/path/to/my_app"] } } }
+```
+
+| Tools | What the agent can do |
+| --- | --- |
+| `devices` `screenshot` `ui_tree` `wait_for` | See the phones and what is on screen. |
+| `tap` `long_press` `swipe` `drag` `scroll` `type_text` `press_key` | Use the app, by text or by position. |
+| `launch_app` `stop_app` `rebuild` | Open or close the app, or build and install it again. |
+| `diagnostics` `logs` | Read overflows, Flutter exceptions, Java, Kotlin and native crashes, freezes and the app log. |
+| `app_info` | Check version, ABIs, size by part, signer, permissions, and whether the phone runs your latest build. |
+| `compare_devices` | Compare the same screen on several phones. |
+| `clear_app_data` `uninstall_app` | Only after you confirm. |
+
+What keeps you in control:
+
+- Nothing works until you approve a phone with `hub allow`. `hub revoke` takes it back.
+- `hub stop`, or **Stop agents** on the mirror page, blocks agents at once. Only you can run `hub resume`.
+- Agents can only use the app of the current project. `hub mcp --package` adds one, `--any-app` lifts the limit.
+- The MCP server uses stdio and the mirror listens on localhost with a token. Neither is open to the network.
+- hub sends logs and screenshots only to the agent you connected, and masks common secrets in logs. Screenshots are not masked.
+
+Limits: apps that block screenshots appear black. Release builds hide most Flutter error details. iPhone is not supported.
 
 ## Commands
 
 | Command | Description |
 | --- | --- |
 | `hub run` | Build, serve and show the QR code. |
+| `hub pair` | Pair phones by QR code (Android 11 or later). |
+| `hub allow`, `hub revoke` | Approve phones for mirroring and agents, or undo it. |
+| `hub mirror` | Show and control the phones on this computer. |
+| `hub mcp` | Start the MCP server for agents. |
+| `hub stop`, `hub resume` | Block agents, or let them continue. |
 | `hub doctor` | Check Flutter, the project and the network. |
 | `hub setup-shell` | Enable the `flutter run hub` shortcut. |
 | `hub --version` | Print the version. |

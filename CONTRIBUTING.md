@@ -32,7 +32,11 @@ In the pull request, describe what changed and how you tested it on a phone (dev
 | Path | What it holds |
 | --- | --- |
 | `bin/hub.dart` | Entry point of the `hub` command |
-| `lib/src/commands/` | `run`, `doctor` and `setup-shell` |
+| `lib/src/commands/` | One file per group of commands |
+| `lib/src/device/` | adb, pairing, access rules, diagnostics, APK reading and the scrcpy protocol |
+| `lib/src/mirror/` | Local server and page for `hub mirror` |
+| `lib/src/mcp/` | Tools of `hub mcp` |
+| `example/diagnostics_demo/` | App that overflows, crashes and freezes on purpose |
 | `lib/src/dev_server.dart` | Local HTTP and WebSocket server |
 | `lib/src/landing_page.dart` | Page shown on the phone |
 | `lib/src/shell_integration.dart` | The `flutter run hub` shortcut |

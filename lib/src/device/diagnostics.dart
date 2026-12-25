@@ -355,16 +355,18 @@ Future<AppLog> readAppLog(
     phone.adb(['shell', 'pidof $package']),
   ]);
   if (!results[0].ok) {
-    throw DeviceException('${phone.name}: could not read the log.');
+    throw DeviceException(
+      '${phone.name}: could not read the log. ${results[0].output}'.trim(),
+    );
   }
   final all = [
     for (final raw in const LineSplitter().convert(results[0].text))
-      if (LogLine.tryParse(raw) case final line?) line,
+      ?LogLine.tryParse(raw),
   ];
-  final alive = [
+  final alive = {
     for (final word in results[1].text.trim().split(RegExp(r'\s+')))
-      int.tryParse(word),
-  ].nonNulls.toSet();
+      ?int.tryParse(word),
+  };
   final pids = {...alive, ...appPids(all, package)};
   final findings = [
     for (final f in findProblems(all, projectRoot: projectRoot))
