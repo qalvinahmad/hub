@@ -139,7 +139,7 @@ What keeps you in control:
 - The MCP server uses stdio and the mirror listens on localhost with a token. Neither is open to the network.
 - hub sends logs and screenshots only to the agent you connected, and masks common secrets in logs. Screenshots are not masked.
 
-Limits: apps that block screenshots appear black. Release builds hide most Flutter error details. iPhone is not supported.
+Limits: apps that block screenshots appear black. Flutter errors with widget and line come from debug builds made by hub, not from release builds or `flutter run`. iPhone is not supported.
 
 ## Commands
 
