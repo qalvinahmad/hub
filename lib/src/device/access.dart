@@ -139,9 +139,11 @@ class AgentPolicy {
     }
   }
 
+  bool allows(String package) => anyApp || packages.contains(package);
+
   void checkPackage(String package) {
     checkPackageName(package);
-    if (anyApp || packages.contains(package)) return;
+    if (allows(package)) return;
     throw DeviceException(
       '$package is outside this session. '
       '${packages.isEmpty ? 'No app is set: start hub mcp in a Flutter project that was built once, or with --package.' : 'Allowed: ${packages.join(', ')}.'}',

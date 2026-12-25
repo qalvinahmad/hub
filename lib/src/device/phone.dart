@@ -247,12 +247,28 @@ class Phone {
 
   Future<void> launch(String package) async {
     checkPackageName(package);
-    final output = await shell(
-      'monkey -p $package -c android.intent.category.LAUNCHER 1 2>&1',
+    const launcher =
+        '-a android.intent.action.MAIN -c android.intent.category.LAUNCHER';
+    final found = await shell(
+      'cmd package query-activities --brief $launcher $package 2>&1',
       allowFailure: true,
     );
-    if (output.contains('No activities found') || output.contains('aborted')) {
-      throw DeviceException('$name: $package is not installed.');
+    final activity = RegExp(
+      '^\\s*(${RegExp.escape(package)}/\\S+)\\s*\$',
+      multiLine: true,
+    ).firstMatch(found)?[1];
+    // Android 7 cannot list activities. monkey can open the app there, but it
+    // may also change the rotation setting.
+    final output = await shell(
+      activity == null
+          ? 'monkey -p $package -c android.intent.category.LAUNCHER 1 2>&1'
+          : 'am start $launcher -f 0x10200000 -n ${shellQuote(activity)} 2>&1',
+      allowFailure: true,
+    );
+    if (RegExp('No activities found|aborted|Error').hasMatch(output)) {
+      throw DeviceException(
+        '$name: $package is not installed or has nothing to open.',
+      );
     }
   }
 

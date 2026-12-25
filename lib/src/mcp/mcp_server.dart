@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:dart_mcp/server.dart';
 
@@ -109,6 +110,27 @@ base class HubMcpServer extends MCPServer
     final phone = await _phone(args);
     await policy.checkScreen(phone);
     return phone;
+  }
+
+  // Another app can come to the front while the screen is being read, for
+  // example after a crash, so what was read is checked again.
+
+  Future<Uint8List> _screenshot(Phone phone) async {
+    final image = await phone.screenshot();
+    await policy.checkScreen(phone);
+    return image;
+  }
+
+  Future<List<UiElement>> _elements(Phone phone) async {
+    final elements = await phone.elements();
+    if (elements.every((e) => policy.allows(e.package))) return elements;
+    await policy.checkScreen(phone);
+    return [
+      for (final e in elements)
+        if (policy.allows(e.package) ||
+            e.package.endsWith('.permissioncontroller'))
+          e,
+    ];
   }
 
   String _package(_Args args) {
@@ -254,7 +276,7 @@ base class HubMcpServer extends MCPServer
       'screenshot',
       'Takes a PNG screenshot. Screens the app marks as secure come out black.',
       {'device': _device},
-      (args) async => [_image(await (await _screen(args)).screenshot())],
+      (args) async => [_image(await _screenshot(await _screen(args)))],
       readOnly: true,
     );
 
@@ -265,7 +287,7 @@ base class HubMcpServer extends MCPServer
       {'device': _device},
       (args) async {
         final phone = await _screen(args);
-        return _json([for (final e in await phone.elements()) e.toJson()]);
+        return _json([for (final e in await _elements(phone)) e.toJson()]);
       },
       readOnly: true,
     );
@@ -488,7 +510,9 @@ base class HubMcpServer extends MCPServer
       'diagnostics',
       'Finds problems in the app\'s log: layout overflows with widget, '
           'file:line and pixels, Flutter and Dart exceptions, Java/Kotlin and '
-          'native crashes, freezes (ANR), and why earlier processes ended.',
+          'native crashes, freezes (ANR), and why earlier processes ended. '
+          'Flutter errors are only in the log of debug builds made by hub, so '
+          'call rebuild first if the app was installed another way.',
       {'device': _device, 'package': _packageArg},
       (args) async {
         final package = _package(args);
@@ -613,7 +637,7 @@ base class HubMcpServer extends MCPServer
     final index = args['index'] as int? ?? 0;
     final deadline = DateTime.now().add(wait ?? const Duration(seconds: 3));
     while (true) {
-      final elements = await phone.elements();
+      final elements = await _elements(phone);
       final matches = findElements(elements, text: text, id: id);
       if (matches.length > index) return matches[index];
       if (DateTime.now().isAfter(deadline)) {
@@ -691,7 +715,7 @@ base class HubMcpServer extends MCPServer
     }
     String? previous;
     for (var i = 0; i < 25; i++) {
-      final elements = await phone.elements();
+      final elements = await _elements(phone);
       final match = findElements(elements, text: until).firstOrNull;
       if (match != null) return _json(match.toJson());
       final now = jsonEncode([for (final e in elements) e.toJson()]);
@@ -787,7 +811,7 @@ base class HubMcpServer extends MCPServer
             'wm density; settings get system font_scale',
             allowFailure: true,
           );
-          final elements = await phone.elements();
+          final elements = await _elements(phone);
           return (
             phone: phone,
             size: size,
@@ -799,7 +823,7 @@ base class HubMcpServer extends MCPServer
                   for (final s in [e.text, e.label])
                     if (s.isNotEmpty) s,
             },
-            image: await phone.screenshot(),
+            image: await _screenshot(phone),
             problems: await _diagnose(phone, package),
           );
         }(),

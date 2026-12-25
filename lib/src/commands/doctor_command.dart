@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:args/command_runner.dart';
 
+import '../device/adb.dart';
 import '../flutter_tool.dart';
 import '../logger.dart';
 import '../network.dart';
@@ -54,6 +55,14 @@ class DoctorCommand extends Command<int> {
     } else {
       problems++;
       logger.error('No local network address. Connect to Wi-Fi.');
+    }
+
+    if (locateAdb() != null) {
+      logger.success('adb found (hub mirror, hub mcp)');
+    } else {
+      logger.warn(
+        'No adb. `hub mirror` and `hub mcp` need Android platform-tools.',
+      );
     }
 
     final shell = await ShellIntegration.detect();

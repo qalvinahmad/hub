@@ -141,6 +141,11 @@ List<Finding> findProblems(Iterable<LogLine> log, {String? projectRoot}) {
         _BlockKind.native => !message.startsWith('*** ***'),
       };
       if (belongs) {
+        if (finding.kind == FindingKind.anr && message.startsWith('Load: ')) {
+          // Only system load and a CPU table follow.
+          open.remove(key);
+          continue;
+        }
         finding.lines.add(message);
         switch (block.kind) {
           case _BlockKind.flutter:

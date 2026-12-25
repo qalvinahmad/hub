@@ -47,7 +47,15 @@ class ApkBuilder {
     try {
       process = await Process.start(
         'flutter',
-        ['build', 'apk', release ? '--release' : '--debug'],
+        [
+          'build',
+          'apk',
+          release ? '--release' : '--debug',
+          // Debug builds report errors only to an attached debugger by default.
+          // hub reads them from the device log instead.
+          if (!release)
+            '--dart-define=flutter.inspector.structuredErrors=false',
+        ],
         workingDirectory: project.root.path,
         runInShell: Platform.isWindows,
       );

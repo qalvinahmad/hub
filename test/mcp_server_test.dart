@@ -108,6 +108,18 @@ void main() {
   Iterable<String> inputs() =>
       adb.lines.where((line) => line.contains('shell input'));
 
+  test('does not reveal another app that appears during a read', () async {
+    approveAll();
+    adb.on('uiautomator dump', _screen.replaceAll(package, 'com.bank'));
+    final server = await connect();
+    final (_, tree) = await call(server, 'ui_tree');
+    expect(tree, isNot(contains('Login')));
+    final (ok, tap) = await call(server, 'tap', {'text': 'Login'});
+    expect(ok, isFalse);
+    expect(tap, isNot(contains('Visible: "')));
+    expect(inputs(), isEmpty);
+  });
+
   test('offers no shell, and marks the tools that delete', () async {
     final server = await connect();
     final tools = (await server.listTools()).tools;
@@ -283,13 +295,17 @@ void main() {
         builder: ({required release}) async => BuildResult.success(apk),
         packages: {},
       );
+      adb.on(
+        'query-activities',
+        '1 activities found:\n  priority=0 match=0x108000\n  $package/.Main\$A\n',
+      );
       final (ok, text) = await call(server, 'rebuild');
       expect(ok, isTrue, reason: text);
       for (final serial in ['S1', 'S2']) {
         expect(adb.lines, contains('-s $serial install -r ${apk.path}'));
         expect(
-          adb.lines.where((l) => l.startsWith('-s $serial shell monkey')),
-          hasLength(1),
+          adb.lines.where((l) => l.startsWith('-s $serial shell am start')),
+          [endsWith("-n '$package/.Main\$A' 2>&1")],
         );
       }
     });
