@@ -345,7 +345,14 @@ Future<Map<String, Object?>> inspectApp(
     if (installed != null) ...{
       'apkBytes': installed.size,
       'apkAbis': installed.abis,
-      'bytesPerPart': installed.parts,
+      'bytesPerPart': {
+        ...installed.parts,
+        // Incremental debug builds can leave large gaps in the file.
+        'headers and gaps': installed.parts.values.fold(
+          installed.size,
+          (left, part) => left - part,
+        ),
+      },
       'largestFiles': {for (final e in installed.largest) e.name: e.compressed},
       'signingCertificatesSha256': installed.signers,
     },
