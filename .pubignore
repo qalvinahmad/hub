@@ -11,3 +11,6 @@ docs/
 .github/
 /index.html
 _github/
+
+# The sample app is for the repository only.
+example/diagnostics_demo/

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:args/command_runner.dart';
 
+import 'commands/device_commands.dart';
 import 'commands/doctor_command.dart';
 import 'commands/run_command.dart';
 import 'commands/setup_shell_command.dart';
@@ -20,6 +21,13 @@ class HubCommandRunner extends CommandRunner<int> {
       help: 'Print the hub version.',
     );
     addCommand(RunCommand());
+    addCommand(PairCommand());
+    addCommand(AllowCommand());
+    addCommand(RevokeCommand());
+    addCommand(MirrorCommand());
+    addCommand(McpCommand());
+    addCommand(StopCommand());
+    addCommand(ResumeCommand());
     addCommand(DoctorCommand());
     addCommand(SetupShellCommand());
   }

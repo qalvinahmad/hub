@@ -6,11 +6,18 @@ import 'package:path/path.dart' as p;
 import 'package:watcher/watcher.dart';
 
 import '../dev_server.dart';
+import '../device/access.dart';
+import '../device/adb.dart';
+import '../device/build.dart';
+import '../device/pairing.dart';
+import '../device/phone.dart';
 import '../flutter_tool.dart';
 import '../logger.dart';
+import '../mirror/mirror_server.dart';
 import '../network.dart';
 import '../project.dart';
 import '../terminal_qr.dart';
+import 'device_commands.dart';
 
 /// `hub run`: builds the app, serves it on the local network and prints a
 /// QR code for the phone.
@@ -31,6 +38,13 @@ class RunCommand extends Command<int> {
         'watch',
         defaultsTo: true,
         help: 'Rebuild when files in lib/, assets/ or pubspec.yaml change.',
+      )
+      ..addFlag(
+        'mirror',
+        negatable: false,
+        help:
+            'Also install and open every build on approved phones and show '
+            'their screens. Needs Wireless debugging or USB debugging.',
       )
       ..addOption(
         'port',
@@ -87,6 +101,9 @@ class RunCommand extends Command<int> {
     }
 
     if (args['web'] == true) {
+      if (args['mirror'] == true) {
+        usageException('--mirror works with an APK, not with --web.');
+      }
       return _runWeb(project, host, port);
     }
     return _runApk(
@@ -95,6 +112,7 @@ class RunCommand extends Command<int> {
       port,
       release: args['release'] == true,
       watch: args['watch'] == true,
+      mirror: args['mirror'] == true,
     );
   }
 
@@ -104,6 +122,7 @@ class RunCommand extends Command<int> {
     int port, {
     required bool release,
     required bool watch,
+    required bool mirror,
   }) async {
     if (!project.hasAndroid) {
       logger.error(
@@ -111,6 +130,16 @@ class RunCommand extends Command<int> {
         '`flutter create --platforms=android .`',
       );
       return 66;
+    }
+
+    MirrorServer? mirrorServer;
+    if (mirror) {
+      try {
+        mirrorServer = await _startMirror();
+      } on DeviceException catch (e) {
+        logger.error(e.message);
+        return 69;
+      }
     }
 
     final token = generateSessionToken();
@@ -124,6 +153,7 @@ class RunCommand extends Command<int> {
       await server.start();
     } on SocketException catch (e) {
       logger.error('Could not start the server: ${e.message}');
+      await mirrorServer?.stop();
       return 69;
     }
 
@@ -132,6 +162,10 @@ class RunCommand extends Command<int> {
       server.pageUrl,
       mode: release ? 'release APK' : 'debug APK',
     );
+    if (mirrorServer != null) {
+      logger.info('  Mirror  ${logger.cyan(mirrorServer.url)}\n');
+      await openBrowser(mirrorServer.url);
+    }
 
     final builder = ApkBuilder(project, release: release);
     // Each finished build is copied here, so a phone that is still
@@ -180,8 +214,11 @@ class RunCommand extends Command<int> {
               .toStringAsFixed(1);
           logger.success(
             'Build #$buildNumber ready in ${timer.elapsed.inSeconds}s ($size MB). '
-            'Tap "Install app" on your phone.',
+            '${mirrorServer == null ? 'Tap "Install app" on your phone.' : 'Installing…'}',
           );
+          if (mirrorServer != null) {
+            await _installOnPhones(mirrorServer, project, served!);
+          }
         } else {
           server.broadcast({'status': 'failed', 'message': result.error});
           logger.error('Build failed:\n${result.error}');
@@ -226,6 +263,7 @@ class RunCommand extends Command<int> {
         await subscription.cancel();
       }
       await server.stop();
+      await mirrorServer?.stop();
       if (snapshots.existsSync()) snapshots.deleteSync(recursive: true);
       _restoreTerminal();
       done.complete(0);
@@ -236,6 +274,60 @@ class RunCommand extends Command<int> {
 
     unawaited(build());
     return done.future;
+  }
+
+  /// Pairs and approves phones where needed, then starts the mirror.
+  Future<MirrorServer> _startMirror() async {
+    final adb = Adb.locate();
+    final store = AccessStore.user();
+    await QrPairing.connectPaired(adb);
+    if ((await findPhones(adb)).isEmpty && stdin.hasTerminal) {
+      await pairPhones(adb, store);
+    }
+    if (stdin.hasTerminal) {
+      for (final phone in await findPhones(adb)) {
+        await askApproval(store, phone);
+      }
+    }
+    final server = MirrorServer(adb: adb, store: store);
+    try {
+      await server.start();
+    } on SocketException catch (e) {
+      throw DeviceException('Could not start the mirror: ${e.message}');
+    }
+    return server;
+  }
+
+  Future<void> _installOnPhones(
+    MirrorServer mirror,
+    FlutterProject project,
+    File apk,
+  ) async {
+    final package = latestBuild(project)?.package;
+    if (package == null) {
+      logger.error('The application id of this build was not found.');
+      return;
+    }
+    try {
+      final phones = (await findPhones(
+        mirror.adb,
+      )).where(mirror.store.isApproved).toList();
+      if (phones.isEmpty) logger.warn('No approved phone is connected.');
+      await Future.wait([
+        for (final phone in phones)
+          () async {
+            try {
+              await phone.install(apk.path);
+              await phone.launch(package);
+              logger.success('Running on ${phone.name}');
+            } on DeviceException catch (e) {
+              logger.error(e.message);
+            }
+          }(),
+      ]);
+    } on DeviceException catch (e) {
+      logger.error(e.message);
+    }
   }
 
   Future<int> _runWeb(FlutterProject project, String host, int port) async {
@@ -311,7 +403,7 @@ class RunCommand extends Command<int> {
     stdin
       ..echoMode = false
       ..lineMode = false;
-    stdin.listen((bytes) {
+    terminalInput.listen((bytes) {
       for (final byte in bytes) {
         final key = String.fromCharCode(byte).toLowerCase();
         if (key == 'r') onRebuild();
