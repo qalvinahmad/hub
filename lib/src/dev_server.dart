@@ -8,6 +8,7 @@ import 'package:shelf_web_socket/shelf_web_socket.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'landing_page.dart';
+import 'network.dart';
 import 'version.dart';
 
 /// HTTP + WebSocket server that hands the latest build to phones on the
@@ -21,12 +22,16 @@ class DevServer {
     required this.preferredPort,
     required this.projectName,
     required this.token,
-  });
+    String? sessionId,
+  }) : sessionId = sessionId ?? generateSessionToken();
 
   final String host;
   final int preferredPort;
   final String projectName;
   final String token;
+
+  /// Names this run in the announcement and in `/session`. Not a secret.
+  final String sessionId;
 
   HttpServer? _server;
   final _clients = <WebSocketChannel>{};
@@ -107,6 +112,7 @@ class DevServer {
         return Response.ok(
           jsonEncode({
             'hub': hubVersion,
+            'session': sessionId,
             'project': projectName,
             'state': _state,
             'ws': 'ws://$host:$port/ws?t=$token',

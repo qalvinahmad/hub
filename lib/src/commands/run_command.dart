@@ -5,6 +5,7 @@ import 'package:args/command_runner.dart';
 import 'package:path/path.dart' as p;
 import 'package:watcher/watcher.dart';
 
+import '../beacon.dart';
 import '../dev_server.dart';
 import '../device/access.dart';
 import '../device/adb.dart';
@@ -157,6 +158,14 @@ class RunCommand extends Command<int> {
       return 69;
     }
 
+    // Lets the hub Android app open its scanner by itself.
+    final beacon = Beacon(
+      session: server.sessionId,
+      project: project.name,
+      host: host,
+    );
+    await beacon.start();
+
     _printBanner(
       project,
       server.pageUrl,
@@ -259,6 +268,7 @@ class RunCommand extends Command<int> {
     Future<void> quit() async {
       if (done.isCompleted) return;
       logger.info('\nStopping hub…');
+      beacon.stop();
       for (final subscription in subscriptions) {
         await subscription.cancel();
       }

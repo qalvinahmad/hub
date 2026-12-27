@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 import '../device/access.dart';
 import '../device/adb.dart';
 import '../device/build.dart';
+import '../device/captures.dart';
 import '../device/pairing.dart';
 import '../device/phone.dart';
 import '../logger.dart';
@@ -228,7 +229,13 @@ class MirrorCommand extends DeviceCommand {
         defaultsTo: true,
         help: 'Open the page in the default browser.',
       )
-      ..addOption('port', abbr: 'p', defaultsTo: '8790');
+      ..addOption('port', abbr: 'p', defaultsTo: '8790')
+      ..addFlag(
+        'exit-with-stdin',
+        negatable: false,
+        hide: true,
+        help: 'Quit when stdin closes. For apps that start hub themselves.',
+      );
   }
 
   @override
@@ -258,7 +265,10 @@ class MirrorCommand extends DeviceCommand {
       ..success('Mirror running at ${logger.cyan(server.url)}')
       ..info(logger.dim('  Only this computer can open it. Ctrl+C quits.'));
     if (argResults!['open'] == true) await openBrowser(server.url);
-    await ProcessSignal.sigint.watch().first;
+    await Future.any([
+      ProcessSignal.sigint.watch().first,
+      if (argResults!['exit-with-stdin'] == true) terminalInput.drain<void>(),
+    ]);
     await server.stop();
     return 0;
   }
@@ -294,6 +304,19 @@ class McpCommand extends DeviceCommand {
         'any-app',
         negatable: false,
         help: 'Let the agent see and use every app on the phone.',
+      )
+      ..addFlag(
+        'files',
+        negatable: false,
+        help:
+            'Let the agent list and copy photos, videos and downloads from '
+            'the phone.',
+      )
+      ..addOption(
+        'save-to',
+        help:
+            'Folder for screenshots, recordings and copied files. '
+            'Default: Downloads/hub.',
       );
   }
 
@@ -314,6 +337,11 @@ class McpCommand extends DeviceCommand {
       stdioChannel(input: stdin, output: stdout),
       adb: Adb.locate(),
       project: project,
+      captures: switch (args['save-to']) {
+        final String folder => CaptureFolder(Directory(p.absolute(folder))),
+        _ => null,
+      },
+      allowFiles: args['files'] == true,
       policy: AgentPolicy(
         AccessStore.user(),
         packages: {
@@ -325,6 +353,7 @@ class McpCommand extends DeviceCommand {
       ),
     );
     await server.done;
+    await server.discardRecordings();
     return 0;
   }
 }

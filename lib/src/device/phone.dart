@@ -65,6 +65,8 @@ const allowedKeys = {
   'MOVE_END': 123,
   'VOLUME_UP': 24,
   'VOLUME_DOWN': 25,
+  // Only turns the screen on. It does not unlock the phone.
+  'WAKEUP': 224,
 };
 
 /// One connected phone.

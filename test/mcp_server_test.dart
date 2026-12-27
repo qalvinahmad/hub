@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:dart_mcp/client.dart';
 import 'package:hub_flutter/src/device/access.dart';
 import 'package:hub_flutter/src/device/adb.dart';
+import 'package:hub_flutter/src/device/captures.dart';
 import 'package:hub_flutter/src/device/phone.dart';
 import 'package:hub_flutter/src/flutter_tool.dart';
 import 'package:hub_flutter/src/mcp/mcp_server.dart';
@@ -67,12 +68,20 @@ void main() {
     FlutterProject? project,
     Future<BuildResult> Function({required bool release})? builder,
     Set<String>? packages,
+    bool anyApp = false,
+    bool files = false,
   }) async {
     final channel = StreamChannelController<String>();
     HubMcpServer(
       channel.local,
       adb: Adb(adb),
-      policy: AgentPolicy(store, packages: packages ?? {package}),
+      policy: AgentPolicy(
+        store,
+        packages: packages ?? {package},
+        anyApp: anyApp,
+      ),
+      captures: CaptureFolder(Directory('${temp.path}/captures')),
+      allowFiles: files,
       project: project,
       builder: builder,
     );
@@ -162,6 +171,117 @@ void main() {
     expect(inputs(), ['-s S1 shell input tap 540 360']);
     expect(store.recentActivity()?.action, 'tap "Login"');
     expect((await call(server, 'screenshot')).$2, '<image>');
+  });
+
+  List<String> captures() {
+    final folder = Directory('${temp.path}/captures');
+    if (!folder.existsSync()) return [];
+    return [for (final f in folder.listSync()) f.uri.pathSegments.last]..sort();
+  }
+
+  test('records while the agent uses the app, then saves the video', () async {
+    approveAll();
+    adb.pulled = utf8.encode('video');
+    final server = await connect();
+    expect((await call(server, 'stop_recording')).$1, isFalse);
+    final (started, message) = await call(server, 'start_recording', {
+      'seconds': 20,
+    });
+    expect(started, isTrue, reason: message);
+    expect(adb.lines.join('\n'), contains('screenrecord --time-limit 20 '));
+    expect((await call(server, 'start_recording')).$1, isFalse);
+    expect((await call(server, 'tap', {'text': 'login'})).$1, isTrue);
+
+    final (ok, text) = await call(server, 'stop_recording');
+    expect(ok, isTrue, reason: text);
+    expect(text, contains('.mp4'));
+    expect(captures().single, startsWith('Samsung SM-A546E '));
+    expect(adb.lines.last, contains('shell rm -f /data/local/tmp/hub-'));
+  });
+
+  test('throws the video away when another app comes to the front', () async {
+    approveAll();
+    adb.pulled = utf8.encode('video');
+    final server = await connect();
+    expect((await call(server, 'start_recording')).$1, isTrue);
+    adb.on(
+      'dumpsys window |',
+      'mCurrentFocus=Window{1 u0 com.bank/com.bank.Main}',
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 1500));
+    final (ok, text) = await call(server, 'stop_recording');
+    expect(ok, isFalse);
+    expect(text, contains('thrown away'));
+    expect(captures(), isEmpty);
+    expect(adb.lines.where((l) => l.contains(' pull ')), isEmpty);
+  });
+
+  test('stop ends a running recording', () async {
+    approveAll();
+    final server = await connect(anyApp: true);
+    expect((await call(server, 'start_recording')).$1, isTrue);
+    store.stop();
+    await adb.process!.exitCode.timeout(const Duration(seconds: 5));
+    store.resume();
+    expect((await call(server, 'stop_recording')).$1, isFalse);
+  });
+
+  test('saves a screenshot only when asked', () async {
+    approveAll();
+    final server = await connect();
+    await call(server, 'screenshot');
+    expect(captures(), isEmpty);
+    final (_, text) = await call(server, 'screenshot', {'save': true});
+    expect(text, contains('.png'));
+    expect(captures(), hasLength(1));
+  });
+
+  test('offers files and other apps only when the user allowed it', () async {
+    approveAll();
+    final limited = await connect();
+    final names = (await limited.listTools()).tools.map((t) => t.name);
+    for (final name in ['list_files', 'pull_file', 'apps']) {
+      expect(names, isNot(contains(name)));
+    }
+
+    adb
+      ..pulled = [0xFF, 0xD8]
+      ..on(
+        'find ',
+        '100 1700000000 regular file|/sdcard//DCIM/old.jpg\n'
+            '200 1800000000 regular file|/sdcard//DCIM/new.jpg\n'
+            '4096 1600000000 directory|/sdcard//DCIM/Camera\n',
+      )
+      ..on(
+        'query-activities',
+        '3 activities found:\n  com.b/.Main\n  com.a/com.a.X\n',
+      );
+    final server = await connect(anyApp: true, files: true);
+    expect((await call(server, 'apps')).$2, '[\n"com.a",\n"com.b"\n]');
+
+    final (_, list) = await call(server, 'list_files', {
+      'folder': '/storage/emulated/0/DCIM',
+      'limit': 2,
+    });
+    expect(list.indexOf('new.jpg'), lessThan(list.indexOf('old.jpg')));
+    expect(list, contains('1 more not shown'));
+
+    for (var i = 0; i < 2; i++) {
+      final (ok, text) = await call(server, 'pull_file', {
+        'path': '/sdcard/DCIM/new.jpg',
+      });
+      expect(ok, isTrue, reason: text);
+      expect(text, contains('<image>'));
+    }
+    expect(captures(), ['new (2).jpg', 'new.jpg']);
+
+    adb.calls.clear();
+    for (final path in ['/data/data/x', '/sdcard/../data/x', 'DCIM/a.jpg']) {
+      final (ok, text) = await call(server, 'pull_file', {'path': path});
+      expect(ok, isFalse, reason: path);
+      expect(text, contains('outside the shared storage'));
+    }
+    expect(adb.calls, isEmpty);
   });
 
   test('names what is visible when nothing matches', () async {

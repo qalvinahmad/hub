@@ -84,12 +84,15 @@ class ProcessAdbRunner implements AdbRunner {
   }
 }
 
-/// Finds adb in ANDROID_HOME, the usual SDK folders, or on the PATH.
+/// Finds adb in HUB_ADB, ANDROID_HOME, the usual SDK folders, or on the PATH.
 String? locateAdb({Map<String, String>? environment}) {
   final env = environment ?? Platform.environment;
   final exe = Platform.isWindows ? 'adb.exe' : 'adb';
   final home = env['HOME'] ?? env['USERPROFILE'];
   final candidates = [
+    // Hub for macOS passes its own adb: two versions keep restarting each
+    // other's server.
+    if (env['HUB_ADB'] case final path? when path.isNotEmpty) path,
     for (final key in ['ANDROID_HOME', 'ANDROID_SDK_ROOT'])
       if (env[key] case final root? when root.isNotEmpty)
         p.join(root, 'platform-tools', exe),

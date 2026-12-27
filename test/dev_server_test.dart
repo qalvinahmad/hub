@@ -61,6 +61,8 @@ void main() {
       final json = jsonDecode(session) as Map<String, Object?>;
       expect(json['project'], 'my_app');
       expect(json['ws'], 'ws://127.0.0.1:${server.port}/ws?t=$token');
+      expect((jsonDecode(session) as Map)['session'], server.sessionId);
+      expect(server.sessionId, isNot(token));
     });
 
     test('returns 404 until a build is ready, then serves the APK', () async {

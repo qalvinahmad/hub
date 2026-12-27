@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -8,6 +9,9 @@ class FakeAdb implements AdbRunner {
   final calls = <List<String>>[];
   final _rules = <(Pattern, Object)>[];
   final _devices = <String>[];
+
+  /// Content of every file on the phone. Null makes `adb pull` fail.
+  List<int>? pulled;
 
   /// The newest matching rule wins. The pattern is searched in the arguments
   /// joined with spaces. [output] is text, bytes or an [AdbResult].
@@ -46,6 +50,11 @@ class FakeAdb implements AdbRunner {
   }) async {
     calls.add(arguments);
     final line = arguments.join(' ');
+    if (line.contains('kill -2 4242')) process?.end();
+    // adb pull writes the file itself.
+    if (arguments case ['-s', _, 'pull', _, final target]) {
+      if (pulled case final bytes?) File(target).writeAsBytesSync(bytes);
+    }
     for (final (pattern, output) in _rules) {
       if (!line.contains(pattern)) continue;
       return switch (output) {
@@ -58,6 +67,41 @@ class FakeAdb implements AdbRunner {
   }
 
   @override
-  Future<Process> start(List<String> arguments) =>
-      throw UnsupportedError('Not faked');
+  Future<Process> start(List<String> arguments) async {
+    calls.add(arguments);
+    return process = FakeProcess();
+  }
+
+  /// The last process that was started. It ends on `kill -2`.
+  FakeProcess? process;
+}
+
+/// Prints its pid like the recording command and runs until [end].
+class FakeProcess implements Process {
+  final _exit = Completer<int>();
+
+  void end([int code = 0]) {
+    if (!_exit.isCompleted) _exit.complete(code);
+  }
+
+  @override
+  int get pid => 4242;
+
+  @override
+  Future<int> get exitCode => _exit.future;
+
+  @override
+  Stream<List<int>> get stdout => Stream.value(utf8.encode('4242\n'));
+
+  @override
+  Stream<List<int>> get stderr => const Stream.empty();
+
+  @override
+  IOSink get stdin => IOSink(StreamController<List<int>>()..stream.drain());
+
+  @override
+  bool kill([ProcessSignal signal = ProcessSignal.sigterm]) {
+    end(-15);
+    return true;
+  }
 }

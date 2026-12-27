@@ -124,18 +124,33 @@ In Cursor, `.cursor/mcp.json`:
 | Tools | What the agent can do |
 | --- | --- |
 | `devices` `screenshot` `ui_tree` `wait_for` | See the phones and what is on screen. |
+| `start_recording` `stop_recording` | Record the screen as MP4, without sound, for up to three minutes. |
 | `tap` `long_press` `swipe` `drag` `scroll` `type_text` `press_key` | Use the app, by text or by position. |
 | `launch_app` `stop_app` `rebuild` | Open or close the app, or build and install it again. |
 | `diagnostics` `logs` | Read overflows, Flutter exceptions, Java, Kotlin and native crashes, freezes and the app log. |
 | `app_info` | Check version, ABIs, size by part, signer, permissions, and whether the phone runs your latest build. |
 | `compare_devices` | Compare the same screen on several phones. |
 | `clear_app_data` `uninstall_app` | Only after you confirm. |
+| `apps` | List the apps on the phone. Needs `--any-app`. |
+| `list_files` `pull_file` | Find and copy photos, videos and downloads. Needs `--files`. |
+
+To let the agent use the whole phone instead of one app, and copy files from it:
+
+```bash
+claude mcp add --scope user hub -- hub mcp --any-app --files
+```
+
+It can then also see private things such as chats and notifications. Recordings, saved screenshots and copied files go to `Downloads/hub`; change that with `--save-to`.
+
+On a Mac, the **Agents** tab of [Hub for macOS](https://github.com/qalvinahmad/hub-macos) does all of this with buttons.
 
 What keeps you in control:
 
 - Nothing works until you approve a phone with `hub allow`. `hub revoke` takes it back.
 - `hub stop`, or **Stop agents** on the mirror page, blocks agents at once. Only you can run `hub resume`.
 - Agents can only use the app of the current project. `hub mcp --package` adds one, `--any-app` lifts the limit.
+- Agents cannot reach files on the phone without `--files`, and then only the shared storage. They can copy files, not change or delete them.
+- A recording is thrown away when an app outside the session comes to the front, or when you stop agents.
 - The MCP server uses stdio and the mirror listens on localhost with a token. Neither is open to the network.
 - hub sends logs and screenshots only to the agent you connected, and masks common secrets in logs. Screenshots are not masked.
 
@@ -166,6 +181,8 @@ Limits: apps that block screenshots appear black. Flutter errors with widget and
 ## How it works
 
 `hub run` runs `flutter build apk`, then serves the APK from a local HTTP server. The QR code holds the server address and a random session token; requests without the token are refused. The page on the phone listens over a WebSocket and shows each new build as soon as it is ready.
+
+While it runs, `hub run` also announces the computer and project name every two seconds on UDP port 8788, so [hub for Android](https://github.com/qalvinahmad/hub-android) can open its scanner by itself. The token is never part of it.
 
 ## Screenshots
 
