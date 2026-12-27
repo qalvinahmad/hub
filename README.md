@@ -105,7 +105,7 @@ hub mirror            # screens in the browser: click, drag, scroll, type
 hub run --mirror      # all of it, and every build is installed and opened on the phones
 ```
 
-The first mirror downloads the [scrcpy](https://github.com/Genymobile/scrcpy) server (Apache-2.0) and checks its SHA-256. The page needs a browser with WebCodecs, such as Chrome or Edge.
+The first mirror downloads the [scrcpy](https://github.com/Genymobile/scrcpy) server (Apache-2.0) and checks its SHA-256. The page needs a browser with WebCodecs, such as Chrome or Edge. If the phone struggles, lower the frame rate: `hub mirror --max-fps 15`. On a Mac, [Hub for macOS](https://github.com/qalvinahmad/hub-macos) shows each phone in a window of its own.
 
 ### Agents (MCP)
 

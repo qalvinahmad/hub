@@ -21,12 +21,19 @@ import 'mirror_page.dart';
 /// Listens on the loopback address only. Every request needs the session
 /// token, and the Host and Origin checks keep other websites out.
 class MirrorServer {
-  MirrorServer({required this.adb, required this.store, String? token})
-    : token = token ?? generateSessionToken();
+  MirrorServer({
+    required this.adb,
+    required this.store,
+    this.maxFps = 30,
+    String? token,
+  }) : token = token ?? generateSessionToken();
 
   final Adb adb;
   final AccessStore store;
   final String token;
+
+  /// Higher is smoother, but slow phones struggle to encode it.
+  final int maxFps;
 
   HttpServer? _server;
   Timer? _timer;
@@ -221,6 +228,7 @@ class MirrorServer {
     final session = await ScreenSession.open(
       phone,
       await scrcpyServer(store.directory),
+      maxFps: maxFps,
     );
     session.packets.listen(null, onDone: () => _sessions.remove(phone.id));
     return session;

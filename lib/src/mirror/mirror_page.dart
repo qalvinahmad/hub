@@ -1,5 +1,8 @@
 /// The page `hub mirror` serves on this computer. Video is decoded by the
 /// browser (WebCodecs); touches and keys go back over the same socket.
+///
+/// With `&phone=<id>` it shows only that phone and fills the window. Hub for
+/// macOS uses this for its mirror windows and gets the video size as a message.
 const mirrorPage = r'''<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -34,6 +37,17 @@ const mirrorPage = r'''<!DOCTYPE html>
   .note.error { color: var(--red); }
   nav { display: flex; gap: 8px; }
   [hidden] { display: none !important; }
+  /* One phone in a window of its own. The Mac app counts on the 44px bar. */
+  body.single header, body.single h2 { display: none; }
+  body.single main { padding: 0; overflow: hidden; }
+  body.single section { flex: 1; min-width: 0; gap: 0; }
+  body.single .screen { width: 100%; }
+  body.single canvas { max-height: calc(100vh - 44px); border-radius: 0; outline: none; }
+  body.single section.agent canvas { box-shadow: inset 0 0 0 2px var(--amber); }
+  body.single section.agent nav { background: #4a3a10; }
+  body.single nav { width: 100%; height: 44px; justify-content: space-evenly; align-items: center; }
+  body.single nav button { height: 32px; border: 0; background: none; }
+  body.single nav button:hover { background: var(--raised); }
 </style>
 </head>
 <body>
@@ -44,7 +58,10 @@ const mirrorPage = r'''<!DOCTYPE html>
 </header>
 <main id="phones"></main>
 <script>
-const token = new URLSearchParams(location.search).get('t');
+const query = new URLSearchParams(location.search);
+const token = query.get('t');
+const only = query.get('phone');
+document.body.classList.toggle('single', !!only);
 const $ = (id) => document.getElementById(id);
 const socketUrl = (path) => 'ws://' + location.host + path + '?t=' + encodeURIComponent(token);
 const phones = new Map();
@@ -116,6 +133,7 @@ class PhoneView {
     if (flags & 0x80) {
       this.canvas.width = view.getUint32(4);
       this.canvas.height = view.getUint32(8);
+      if (only) window.webkit?.messageHandlers?.hub?.postMessage({ width: this.canvas.width, height: this.canvas.height });
       this.config = null;
       return;
     }
@@ -128,7 +146,10 @@ class PhoneView {
           this.context.drawImage(frame, 0, 0, this.canvas.width, this.canvas.height);
           frame.close();
           this.note.hidden = true;
-          this.canvas.hidden = false;
+          if (this.canvas.hidden) {
+            this.canvas.hidden = false;
+            if (only) this.canvas.focus();
+          }
         },
         error: () => { this.closeDecoder(); this.socket.close(); },
       });
@@ -226,6 +247,7 @@ function codecName(config) {
 function render(state) {
   const seen = new Set();
   for (const info of state.phones) {
+    if (only && info.id !== only) continue;
     seen.add(info.id);
     const known = phones.get(info.id);
     if (known && known.info.approved === info.approved) continue;

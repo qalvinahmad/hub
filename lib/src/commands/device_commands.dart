@@ -230,6 +230,11 @@ class MirrorCommand extends DeviceCommand {
         help: 'Open the page in the default browser.',
       )
       ..addOption('port', abbr: 'p', defaultsTo: '8790')
+      ..addOption(
+        'max-fps',
+        defaultsTo: '30',
+        help: 'Frames per second, from 1 to 120. Lower is easier on the phone.',
+      )
       ..addFlag(
         'exit-with-stdin',
         negatable: false,
@@ -251,6 +256,10 @@ class MirrorCommand extends DeviceCommand {
     if (port == null || port < 0 || port > 65535) {
       usageException('--port must be a number between 0 and 65535.');
     }
+    final maxFps = int.tryParse(argResults!['max-fps'] as String);
+    if (maxFps == null || maxFps < 1 || maxFps > 120) {
+      usageException('--max-fps must be a number between 1 and 120.');
+    }
     final adb = Adb.locate();
     final store = AccessStore.user();
     await QrPairing.connectPaired(adb);
@@ -259,7 +268,7 @@ class MirrorCommand extends DeviceCommand {
         await askApproval(store, phone);
       }
     }
-    final server = MirrorServer(adb: adb, store: store);
+    final server = MirrorServer(adb: adb, store: store, maxFps: maxFps);
     await server.start(port: port);
     logger
       ..success('Mirror running at ${logger.cyan(server.url)}')

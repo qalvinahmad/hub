@@ -250,7 +250,11 @@ class ScreenSession {
 
   Stream<VideoPacket> get packets => _packets.stream;
 
-  static Future<ScreenSession> open(Phone phone, File server) async {
+  static Future<ScreenSession> open(
+    Phone phone,
+    File server, {
+    int maxFps = 30,
+  }) async {
     const remote = '/data/local/tmp/hub-scrcpy-server.jar';
     final push = await phone.adb(['push', server.path, remote]);
     if (!push.ok) {
@@ -278,7 +282,7 @@ class ScreenSession {
         '-s', phone.serial, 'shell', //
         'CLASSPATH=$remote app_process / com.genymobile.scrcpy.Server '
             '$scrcpyVersion scid=$scid log_level=warn audio=false '
-            'max_size=1280 max_fps=60 video_bit_rate=6000000 '
+            'max_size=1280 max_fps=$maxFps video_bit_rate=6000000 '
             'tunnel_forward=true send_device_meta=false '
             'clipboard_autosync=false',
       ]);
