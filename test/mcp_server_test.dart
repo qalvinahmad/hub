@@ -9,11 +9,13 @@ import 'package:hub_flutter/src/device/captures.dart';
 import 'package:hub_flutter/src/device/phone.dart';
 import 'package:hub_flutter/src/flutter_tool.dart';
 import 'package:hub_flutter/src/mcp/mcp_server.dart';
+import 'package:hub_flutter/src/mirror/mirror_server.dart';
 import 'package:hub_flutter/src/project.dart';
 import 'package:stream_channel/stream_channel.dart';
 import 'package:test/test.dart';
 
 import 'fake_adb.dart';
+import 'fake_scrcpy.dart';
 
 base class _ConfirmingClient extends MCPClient with ElicitationFormSupport {
   _ConfirmingClient(this.answer)
@@ -317,6 +319,62 @@ void main() {
     expect(inputs(), isEmpty);
     // Leaving the other app is fine.
     expect((await call(server, 'press_key', {'key': 'HOME'})).$1, isTrue);
+  });
+
+  test('works on the private screen while the user has one open', () async {
+    approveAll();
+    final scrcpy = await FakeScrcpy.start(adb);
+    final mirror = MirrorServer(
+      adb: Adb(adb),
+      store: store,
+      screenServer: File('${temp.path}/server')..writeAsStringSync('x'),
+    );
+    await mirror.start(port: 0);
+    addTearDown(() async {
+      await mirror.stop();
+      await scrcpy.close();
+    });
+    final page = await WebSocket.connect(
+      'ws://127.0.0.1:${mirror.port}/screen/S1?t=${mirror.token}&private=1',
+    );
+    page.listen((message) {
+      if (message == '{"type":"snapshot"}') {
+        page.add('{"type":"snapshot","png":"AQI="}');
+      }
+    });
+    await eventually(() => store.privateScreens().isNotEmpty);
+    // The user has a banking app open on the phone itself.
+    adb
+      ..on(
+        'dumpsys window |',
+        '  mCurrentFocus=Window{1 u0 com.bank/com.bank.M}\n',
+      )
+      ..on(
+        'dumpsys window displays',
+        '  Display: mDisplayId=0\n  mCurrentFocus=Window{1 u0 com.bank/com.bank.M}\n'
+            '  Display: mDisplayId=7\n  mCurrentFocus=Window{2 u0 $package/$package.M}\n',
+      );
+
+    final server = await connect();
+    expect((await call(server, 'devices')).$2, contains('"screen":"private"'));
+    final shot = await call(server, 'screenshot');
+    expect(shot, (true, '<image>'));
+    await call(server, 'tap', {'x': 5, 'y': 6});
+    expect(adb.lines, contains('-s S1 shell input -d 7 tap 5 6'));
+    for (final (tool, args) in [
+      ('ui_tree', <String, Object?>{}),
+      ('start_recording', <String, Object?>{}),
+      ('press_key', {'key': 'HOME'}),
+    ]) {
+      expect((await call(server, tool, args)).$1, isFalse, reason: tool);
+    }
+
+    adb.calls.clear();
+    await page.close();
+    await eventually(() => store.privateScreens().isEmpty);
+    final closed = await call(server, 'tap', {'x': 5, 'y': 6});
+    expect(closed.$2, contains('was closed'));
+    expect(adb.lines.where((l) => l.contains(' input ')), isEmpty);
   });
 
   test('stop blocks every tool until the user resumes', () async {

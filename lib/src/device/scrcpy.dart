@@ -226,6 +226,22 @@ abstract final class ControlMessage {
         .takeBytes();
   }
 
+  /// Opens an app on the display of the session.
+  static Uint8List startApp(String package) {
+    final bytes = utf8.encode(checkPackageName(package));
+    return Uint8List.fromList([16, bytes.length, ...bytes]);
+  }
+
+  /// Makes a new file show up in the gallery and other media apps.
+  static Uint8List scanFile(String path) {
+    final bytes = utf8.encode(path);
+    return (BytesBuilder()
+          ..addByte(22)
+          ..add(_uint32(bytes.length))
+          ..add(bytes))
+        .takeBytes();
+  }
+
   /// Restarts the video, which sends a new key frame.
   static Uint8List resetVideo() => Uint8List.fromList([17]);
 
@@ -233,14 +249,88 @@ abstract final class ControlMessage {
       (ByteData(4)..setUint32(0, value)).buffer.asUint8List();
 }
 
+/// Size and density of a private screen.
+typedef DisplayShape = ({int width, int height, int dpi});
+
+/// Shape for a private screen: like the phone, but at most 1280 pixels long, so
+/// the video is not scaled and its pixels are the coordinates for touches.
+DisplayShape parseDisplayShape(String output) {
+  RegExpMatch? find(String pattern) =>
+      RegExp('Override $pattern').firstMatch(output) ??
+      RegExp('Physical $pattern').firstMatch(output);
+  final size = find(r'size:\s*(\d+)x(\d+)');
+  final width = int.parse(size?[1] ?? '720');
+  final height = int.parse(size?[2] ?? '1280');
+  final dpi = int.parse(find(r'density:\s*(\d+)')?[1] ?? '320');
+  final scale = min(1.0, 1280 / max(width, height));
+  // Video encoders want multiples of 16.
+  int even(int value) => max(16, (value * scale) ~/ 16 * 16);
+  return (
+    width: even(width),
+    height: even(height),
+    dpi: max(72, (dpi * scale).round()),
+  );
+}
+
+/// An app that has an icon on the phone.
+typedef AppEntry = ({String name, String package});
+
+/// Reads the output of the scrcpy server with `list_apps=true`.
+List<AppEntry> parseAppList(String output) => [
+  for (final m in RegExp(
+    r'^ [*-] (.+?)\s+([A-Za-z]\w*(?:\.\w+)+)[ \r]*$',
+    multiLine: true,
+  ).allMatches(output))
+    (name: m[1]!, package: m[2]!),
+]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+
+/// Copies the server to the phone. It deletes itself once it has started.
+Future<String> _pushServer(Phone phone, File server) async {
+  final id = Random.secure().nextInt(0x7fffffff).toRadixString(16);
+  final remote = '/data/local/tmp/hub-scrcpy-$id.jar';
+  final push = await phone.adb(['push', server.path, remote]);
+  if (!push.ok) {
+    throw DeviceException(
+      '${phone.name}: could not copy the screen server. ${push.output}',
+    );
+  }
+  return remote;
+}
+
+/// Apps with their names as shown on the phone.
+Future<List<AppEntry>> listApps(Phone phone, File server) async {
+  final remote = await _pushServer(phone, server);
+  final output = await phone.shell(
+    'CLASSPATH=$remote app_process / com.genymobile.scrcpy.Server '
+    '$scrcpyVersion list_apps=true 2>&1; rm -f $remote',
+    timeout: const Duration(minutes: 1),
+    allowFailure: true,
+  );
+  final apps = parseAppList(output);
+  if (apps.isEmpty) {
+    throw DeviceException('${phone.name} did not list its apps.');
+  }
+  return apps;
+}
+
 /// Live screen and input of one phone.
 class ScreenSession {
-  ScreenSession._(this._phone, this._port, this._process, this._control);
+  ScreenSession._(
+    this._phone,
+    this._port,
+    this._process,
+    this._control,
+    this.display,
+  );
 
   final Phone _phone;
   final int _port;
   final Process _process;
   final Socket _control;
+
+  /// Id of the private display on the phone, or null for the phone's own
+  /// screen.
+  final int? display;
   final _packets = StreamController<VideoPacket>.broadcast();
 
   /// Latest size and codec configuration, for viewers that join later.
@@ -254,14 +344,24 @@ class ScreenSession {
     Phone phone,
     File server, {
     int maxFps = 30,
+    bool private = false,
   }) async {
-    const remote = '/data/local/tmp/hub-scrcpy-server.jar';
-    final push = await phone.adb(['push', server.path, remote]);
-    if (!push.ok) {
+    if (private && phone.sdk < 29) {
       throw DeviceException(
-        '${phone.name}: could not copy the screen server. ${push.output}',
+        '${phone.name}: a private screen needs Android 10 or later.',
       );
     }
+    var source = 'max_size=1280';
+    if (private) {
+      final shape = parseDisplayShape(await phone.shell('wm size; wm density'));
+      // Without system decorations the display never shows a second launcher.
+      // The keyboard stays with whoever holds the phone.
+      source =
+          'new_display=${shape.width}x${shape.height}/${shape.dpi} '
+          'vd_name=hub vd_system_decorations=false display_ime_policy=hide '
+          'power_on=false';
+    }
+    final remote = await _pushServer(phone, server);
     final scid = Random.secure()
         .nextInt(0x7fffffff)
         .toRadixString(16)
@@ -281,16 +381,23 @@ class ScreenSession {
       process = await phone.runner.start([
         '-s', phone.serial, 'shell', //
         'CLASSPATH=$remote app_process / com.genymobile.scrcpy.Server '
-            '$scrcpyVersion scid=$scid log_level=warn audio=false '
-            'max_size=1280 max_fps=$maxFps video_bit_rate=6000000 '
+            '$scrcpyVersion scid=$scid log_level=info audio=false '
+            '$source max_fps=$maxFps video_bit_rate=6000000 '
             'tunnel_forward=true send_device_meta=false '
             'clipboard_autosync=false',
       ]);
       final errors = StringBuffer();
+      final display = Completer<int?>();
       const decoder = Utf8Decoder(allowMalformed: true);
       for (final stream in [process.stdout, process.stderr]) {
         stream.transform(decoder).listen((text) {
           if (errors.length < 4000) errors.write(text);
+          final id = RegExp(
+            r'New display: .*\(id=(\d+)\)',
+          ).firstMatch('$errors');
+          if (id != null && !display.isCompleted) {
+            display.complete(int.parse(id[1]!));
+          }
         });
       }
       var exited = false;
@@ -327,7 +434,20 @@ class ScreenSession {
         ..listen((_) {}, onError: (Object _) {});
       unawaited(control.done.then((_) {}, onError: (Object _) {}));
 
-      final result = ScreenSession._(phone, port, process, control);
+      int? id;
+      if (private) {
+        id = await Future.any([
+          display.future,
+          process.exitCode.then((_) => null),
+        ]).timeout(const Duration(seconds: 15), onTimeout: () => null);
+        if (id == null) {
+          throw DeviceException(
+            '${phone.name} could not create a private screen. $errors',
+          );
+        }
+      }
+
+      final result = ScreenSession._(phone, port, process, control, id);
       result._listen(video!, input);
       return result;
     } catch (_) {

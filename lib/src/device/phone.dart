@@ -69,6 +69,10 @@ const allowedKeys = {
   'WAKEUP': 224,
 };
 
+/// Home, power, volume, sleep, wake and recent apps: these act on the whole
+/// phone, also when they are sent to a private screen.
+const phoneKeys = {3, 24, 25, 26, 164, 187, 223, 224};
+
 /// One connected phone.
 class Phone {
   Phone(
@@ -188,9 +192,12 @@ class Phone {
     );
   }
 
+  /// Display that touches, keys and apps go to. Null is the phone's screen.
+  int? get display => null;
+
   Future<void> _input(String arguments, {Duration? timeout}) =>
       shell(
-        'input $arguments',
+        'input ${display == null ? '' : '-d $display '}$arguments',
         timeout: timeout ?? const Duration(seconds: 30),
       ).then((output) {
         // Some brands print the exception but still exit with 0.
@@ -261,13 +268,20 @@ class Phone {
     ).firstMatch(found)?[1];
     // Android 7 cannot list activities. monkey can open the app there, but it
     // may also change the rotation setting.
+    if (activity == null && display != null) {
+      throw DeviceException(
+        '$name: $package cannot be opened on the private screen.',
+      );
+    }
     final output = await shell(
       activity == null
           ? 'monkey -p $package -c android.intent.category.LAUNCHER 1 2>&1'
-          : 'am start $launcher -f 0x10200000 -n ${shellQuote(activity)} 2>&1',
+          : 'am start ${display == null ? '' : '--display $display '}$launcher -f 0x10200000 -n ${shellQuote(activity)} 2>&1',
       allowFailure: true,
     );
-    if (RegExp('No activities found|aborted|Error').hasMatch(output)) {
+    if (RegExp(
+      'No activities found|aborted|Error|SecurityException',
+    ).hasMatch(output)) {
       throw DeviceException(
         '$name: $package is not installed or has nothing to open.',
       );

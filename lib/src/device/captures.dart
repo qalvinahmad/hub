@@ -8,6 +8,16 @@ import 'package:path/path.dart' as p;
 import 'adb.dart';
 import 'phone.dart';
 
+/// Reduces [name] to a file name without folders or special characters.
+String plainFileName(String name) {
+  final safe = name
+      .split(RegExp(r'[/\\]'))
+      .last
+      .replaceAll(RegExp(r'[\x00-\x1f:*?"<>|]'), '_')
+      .replaceFirst(RegExp(r'^\.+'), '');
+  return safe.isEmpty ? 'file' : safe;
+}
+
 /// Folder on this computer for screenshots, recordings and copied files.
 class CaptureFolder {
   CaptureFolder(this.directory);
@@ -34,12 +44,7 @@ class CaptureFolder {
   /// A path that is still free, so nothing on this computer is overwritten.
   /// [name] may come from the phone, so it is reduced to a plain file name.
   File reserve(String name) {
-    var safe = name
-        .split(RegExp(r'[/\\]'))
-        .last
-        .replaceAll(RegExp(r'[\x00-\x1f:*?"<>|]'), '_')
-        .replaceFirst(RegExp(r'^\.+'), '');
-    if (safe.isEmpty) safe = 'file';
+    final safe = plainFileName(name);
     directory.createSync(recursive: true);
     final stem = p.basenameWithoutExtension(safe);
     final extension = p.extension(safe);
@@ -244,6 +249,29 @@ extension PhoneStorage on Phone {
       throw DeviceException(
         '$name: could not copy $path. '
         '${result.output.split('\n').last}',
+      );
+    }
+  }
+
+  /// Copies [source] to the Download folder and returns its path there.
+  /// Files that are already on the phone are never overwritten.
+  Future<String> push(File source, String fileName) async {
+    final safe = plainFileName(fileName);
+    final stem = p.basenameWithoutExtension(safe);
+    final extension = p.extension(safe);
+    const folder = '/sdcard/Download';
+    for (var i = 1; ; i++) {
+      final path = '$folder/${i == 1 ? safe : '$stem ($i)$extension'}';
+      final found = await shell(
+        '[ -e ${shellQuote(path)} ] && echo taken || echo free',
+      );
+      if (found.trim() == 'taken' && i < 1000) continue;
+      final result = await adb([
+        'push', source.path, path, //
+      ], timeout: const Duration(minutes: 30));
+      if (result.ok) return path;
+      throw DeviceException(
+        '$name: could not copy $safe. ${result.output.split('\n').last}',
       );
     }
   }

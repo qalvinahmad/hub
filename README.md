@@ -105,7 +105,14 @@ hub mirror            # screens in the browser: click, drag, scroll, type
 hub run --mirror      # all of it, and every build is installed and opened on the phones
 ```
 
-The first mirror downloads the [scrcpy](https://github.com/Genymobile/scrcpy) server (Apache-2.0) and checks its SHA-256. The page needs a browser with WebCodecs, such as Chrome or Edge. If the phone struggles, lower the frame rate: `hub mirror --max-fps 15`. On a Mac, [Hub for macOS](https://github.com/qalvinahmad/hub-macos) shows each phone in a window of its own.
+The first mirror downloads the [scrcpy](https://github.com/Genymobile/scrcpy) server (Apache-2.0) and checks its SHA-256. The page needs a browser with WebCodecs, such as Chrome or Edge. On a Mac, [Hub for macOS](https://github.com/qalvinahmad/hub-macos) shows each phone in a window of its own.
+
+- **Drop files on a phone.** An `.apk` is installed. Photos, videos and other files go to the phone's Download folder and appear in the gallery. Nothing on the phone is overwritten.
+- **Frame rate.** **Auto** starts at 30 fps and moves between 15 and 60, depending on how well the phone, the network and the computer keep up. Each change interrupts the video for a moment. You can also pick a fixed rate up to 120. `hub mirror --max-fps 30` sets a limit.
+- **Private** opens a second screen that only the computer shows, while someone else keeps using the phone. Choose an app there. It needs Android 10 or later and works best from Android 13. Some limits come from Android:
+  - An app runs in one place at a time. Opening it on the private screen takes it off the phone's screen.
+  - Closing the private screen, or changing its frame rate, closes its apps.
+  - Sound, volume, notifications and the clipboard are shared with the phone, and some apps refuse to run there.
 
 ### Agents (MCP)
 
@@ -143,6 +150,8 @@ claude mcp add --scope user hub -- hub mcp --any-app --files
 It can then also see private things such as chats and notifications. Recordings, saved screenshots and copied files go to `Downloads/hub`; change that with `--save-to`.
 
 On a Mac, the **Agents** tab of [Hub for macOS](https://github.com/qalvinahmad/hub-macos) does all of this with buttons.
+
+While a **Private** screen is open, the agent works there and leaves the phone's own screen alone. It then uses screenshots and positions, because Android does not list the elements of a private screen, and it cannot record video. Keep the window open and not minimized.
 
 What keeps you in control:
 

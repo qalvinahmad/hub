@@ -163,6 +163,7 @@ void main() {
           'android': '14',
           'connection': 'USB',
           'approved': false,
+          'private': true,
         });
         final next = states.firstWhere((s) => s['stopped'] == true);
         socket.add('{"type":"stop"}');

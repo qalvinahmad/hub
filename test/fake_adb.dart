@@ -69,8 +69,11 @@ class FakeAdb implements AdbRunner {
   @override
   Future<Process> start(List<String> arguments) async {
     calls.add(arguments);
-    return process = FakeProcess();
+    return process = FakeProcess(startOutput);
   }
+
+  /// What started processes print after their pid.
+  var startOutput = '';
 
   /// The last process that was started. It ends on `kill -2`.
   FakeProcess? process;
@@ -78,6 +81,9 @@ class FakeAdb implements AdbRunner {
 
 /// Prints its pid like the recording command and runs until [end].
 class FakeProcess implements Process {
+  FakeProcess([this._output = '']);
+
+  final String _output;
   final _exit = Completer<int>();
 
   void end([int code = 0]) {
@@ -91,7 +97,7 @@ class FakeProcess implements Process {
   Future<int> get exitCode => _exit.future;
 
   @override
-  Stream<List<int>> get stdout => Stream.value(utf8.encode('4242\n'));
+  Stream<List<int>> get stdout => Stream.value(utf8.encode('4242\n$_output'));
 
   @override
   Stream<List<int>> get stderr => const Stream.empty();

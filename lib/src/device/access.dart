@@ -96,6 +96,33 @@ class AccessStore {
     return null;
   }
 
+  File get _private => File(p.join(directory.path, 'private.json'));
+
+  /// Mirror address for every phone with an open private screen, by hardware
+  /// serial. The address holds the session token, like the page itself.
+  Map<String, String> privateScreens() {
+    try {
+      final json = jsonDecode(_private.readAsStringSync());
+      return (json as Map).cast<String, String>();
+    } on FileSystemException {
+      return {};
+    } on FormatException {
+      return {};
+    } on TypeError {
+      return {};
+    }
+  }
+
+  void setPrivateScreen(String id, String? url) {
+    final screens = privateScreens();
+    if (url == null) {
+      if (screens.remove(id) == null) return;
+    } else {
+      screens[id] = url;
+    }
+    _write(_private, jsonEncode(screens));
+  }
+
   void _write(File file, String content) {
     directory.createSync(recursive: true);
     if (!Platform.isWindows) {

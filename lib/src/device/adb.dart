@@ -127,9 +127,12 @@ final _packagePattern = RegExp(
   r'^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$',
 );
 
+bool isPackageName(String name) =>
+    name.length <= 255 && _packagePattern.hasMatch(name);
+
 /// Returns [name] when it is a valid Android application id.
 String checkPackageName(String name) {
-  if (name.length > 255 || !_packagePattern.hasMatch(name)) {
+  if (!isPackageName(name)) {
     throw DeviceException('"$name" is not a valid Android package name.');
   }
   return name;

@@ -232,8 +232,10 @@ class MirrorCommand extends DeviceCommand {
       ..addOption('port', abbr: 'p', defaultsTo: '8790')
       ..addOption(
         'max-fps',
-        defaultsTo: '30',
-        help: 'Frames per second, from 1 to 120. Lower is easier on the phone.',
+        defaultsTo: '120',
+        help:
+            'Highest frame rate the page may use, from 1 to 120. The page '
+            'adjusts the rate by itself unless you choose one there.',
       )
       ..addFlag(
         'exit-with-stdin',
