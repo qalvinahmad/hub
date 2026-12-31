@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/icon.png" width="96" alt="Flutter Hub icon" /></p>
+
 # hub
 
 [Website](https://qalvinahmad.github.io/hub/) | [pub.dev](https://pub.dev/packages/hub_flutter) | [Report a bug](https://github.com/qalvinahmad/hub/issues/new?template=bug_report.yml)
@@ -210,6 +212,15 @@ The page on the phone follows the build live and offers each new APK as soon as 
 - Hub companion app for Android: scan once, get updates without reinstalling.
 - Hot reload on the phone through the companion app.
 - iOS support.
+
+## Tech stack
+
+Dart · Flutter · shelf · WebSocket · QR code · CLI
+
+## Documentation
+
+- [Documentation](docs/README.md): features, platforms and how to try it
+- [Changelog](CHANGELOG.md): what changed and when
 
 ## Contributing
 
